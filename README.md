@@ -1,6 +1,10 @@
+<p align="center"><img src="docs/images/banner.png" alt="Precedent: see what your team already decided, before you start building" width="100%"></p>
+
 # Precedent
 
 **A Jira app that tells you what your team already decided before you start building.**
+
+<p align="center"><img src="docs/images/panel-conflicts.png" alt="Precedent panel on a Jira work item, flagging conflicts with two earlier decisions" width="640"></p>
 
 ## The problem
 
@@ -14,6 +18,8 @@ Precedent keeps a list of your team's decisions inside Jira. Each decision recor
 - which earlier decisions are **related**, best match first
 - **who to talk to**: the owners of those decisions and the people working on linked tickets
 
+<p align="center"><img src="docs/images/panel-related.png" alt="Related decisions with the words they matched on, and the people to talk to" width="640"></p>
+
 Precedent is built on Atlassian Forge for Codegeist 2026, in the **Apps for Software Teams** category.
 
 ## Where you see it
@@ -26,6 +32,16 @@ Precedent is built on Atlassian Forge for Codegeist 2026, in the **Apps for Soft
 | **Automatic comment** | A Jira automation rule: when a work item moves to **In Progress**, the Precedent agent checks it and posts the result as a comment. Setup: [docs/automation.md](docs/automation.md). |
 | **AI coding tools** (Claude Code, Cursor) | Precedent works as an MCP server. MCP is a standard way for AI tools to call outside services. A developer's AI assistant can check a ticket, search decisions, look up one decision, find who knows about a topic, or record a new decision. Setup: [docs/mcp.md](docs/mcp.md). |
 | **Atlassian search** | Each decision is also copied into the Teamwork Graph, Atlassian's shared index of work across its products. Rovo Search and Chat can then find decisions even outside Precedent. Precedent also reads from the Teamwork Graph to find blockers, parent and child tickets, linked tickets, goals and people's teams. Details: [docs/teamwork-graph.md](docs/teamwork-graph.md). |
+
+### The Decision Log
+
+![Decision Log page in Jira, listing the team's decisions with status, tags, owner and source](docs/images/decision-log.png)
+
+### The automatic comment
+
+A work item asking for a GraphQL endpoint was moved to In Progress. Seconds later, the Precedent agent posted this comment:
+
+<p align="center"><img src="docs/images/automation-comment.png" alt="Comment posted by the Precedent agent: conflict with DEC-10, related decisions, who to talk to and a next step" width="640"></p>
 
 ## How it works
 
@@ -63,8 +79,4 @@ More detail: [design](docs/design.md) · [Teamwork Graph](docs/teamwork-graph.md
 
 ## License
 
-MIT
-
-## Privacy and terms
-
-[Privacy policy](PRIVACY.md) · [Terms of service](TERMS.md)
+MIT · [Privacy policy](PRIVACY.md) · [Terms of service](TERMS.md)
