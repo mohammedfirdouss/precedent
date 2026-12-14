@@ -131,9 +131,10 @@ async function twg<T>(query: string, variables: Record<string, unknown>): Promis
   if (!res.ok) throw new TwgError(`TWG HTTP ${res.status}: ${(await res.text()).slice(0, 300)}`);
   const json = (await res.json()) as { data?: T | null; errors?: { message?: string }[] };
   if (json.errors?.length) {
-    const msg = json.errors.map((e) => e.message).join('; ').slice(0, 300);
+    const msg = json.errors.map((e) => `${(e as { path?: unknown[] }).path?.join('.') ?? '?'}: ${(e.message ?? "").slice(0, 80)}`).join('; ').slice(0, 600);
     if (!json.data) throw new TwgError(`TWG errors: ${msg}`);
-    console.warn(`[twg] partial errors: ${msg}`);
+    const nulls = Object.entries(json.data as Record<string, unknown>).filter(([, v]) => v == null).map(([k]) => k);
+    console.warn(`[twg] ${op ?? 'query'} partial errors (null: ${nulls.join(',') || 'none'}): ${msg}`);
   }
   return (json.data ?? {}) as T;
 }
@@ -181,6 +182,12 @@ async function loadIssueContext(issueKey: string, issueId?: string): Promise<Iss
     if (!(e instanceof TwgError)) throw e;
     console.warn(`[twg] full context query failed, retrying without assignees: ${e.message}`);
     data = await twg<IssueContextData>(ISSUE_CONTEXT_QUERY_BASIC, { id });
+  }
+  // TWG intermittently returns null for single hierarchy aliases ("In evaluation not implemented yet"); one retry fills most gaps.
+  const missing = HIERARCHY.filter((h) => data[h.alias] == null);
+  if (missing.length) {
+    const again = await twg<IssueContextData>(ISSUE_CONTEXT_QUERY_BASIC, { id }).catch(() => ({} as IssueContextData));
+    for (const h of missing) if (again[h.alias] != null) data = { ...data, [h.alias]: again[h.alias] };
   }
   const ctx = mapIssueContext(data, issueKey);
   return { ...ctx, people: await teamsFor(ctx.people).catch(() => ctx.people) };

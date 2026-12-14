@@ -33,7 +33,7 @@ Built on Atlassian Forge for Codegeist 2026, in the **Apps for Software Teams** 
 3. Click **Ask Precedent** to get the same check in Rovo Chat.
 4. Optional, needs an admin:
    - **Teamwork Graph sync:** admin.atlassian.com → Apps → Connected apps → Precedent → Connections → Connect.
-   - **MCP for external clients:** in the same place, open **Tools** and enable them. See [docs/mcp.md](docs/mcp.md).
+   - **MCP for external clients:** Apps → Connected apps → Precedent → View app details → Tools → **Enable tools**. See [docs/mcp.md](docs/mcp.md).
 
 ## Develop
 

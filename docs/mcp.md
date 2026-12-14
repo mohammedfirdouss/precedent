@@ -20,9 +20,9 @@ Each `check-precedent` call is written to the check audit log. It is labelled `v
 
 External MCP access is off by default. A site or org admin turns it on:
 
-1. Go to [admin.atlassian.com](https://admin.atlassian.com) → **Apps** → **Sites** → *your site* → **Connected apps**.
-2. Select **Precedent**, open the app details, and go to **Tools**.
-3. Turn on the tools you want to expose. Turn on all five for the full workflow, or leave `record-decision` off for read-only access.
+1. Go to [admin.atlassian.com](https://admin.atlassian.com) → **Apps** → **Atlassian apps** → *Looking for your Marketplace and third-party apps?* This opens the site's **Connected apps** list.
+2. Search for **Precedent** and choose **View app details**.
+3. Under **Tools**, next to *Expose tools to MCP-compatible apps*, click **Enable tools** and confirm.
 
 See [Configure tools for an external MCP server](https://support.atlassian.com/organization-administration/docs/configure-tools-for-an-external-mcp-server/).
 
