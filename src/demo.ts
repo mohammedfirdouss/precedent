@@ -1,15 +1,8 @@
 // Demo ledger for "Northwind Pay", a fictional billing platform. Used by seedDemo for judges and the video.
 import type { DecisionInput } from './types';
 
-/** Fictional teammates. Their ids are not real Atlassian accounts, so names resolve from here. */
-export const DEMO_PEOPLE: Record<string, string> = {
-  'demo-ada': 'Ada Okafor',
-  'demo-priya': 'Priya Raman',
-  'demo-marcus': 'Marcus Lindqvist',
-  'demo-sofia': 'Sofia Mendes',
-  'demo-kenji': 'Kenji Watanabe',
-  'demo-lena': 'Lena Fischer',
-};
+export { DEMO_PEOPLE } from './demo-people';
+import { DEMO_PEOPLE } from './demo-people';
 
 export interface DemoDecision extends DecisionInput {
   /** Days before seeding that the decision was made. */

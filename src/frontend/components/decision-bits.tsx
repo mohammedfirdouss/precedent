@@ -1,3 +1,4 @@
+import { DEMO_PEOPLE } from '../../demo-people';
 import React from 'react';
 import { Inline, Link, Lozenge, Tag, TagGroup, Text, User } from '@forge/react';
 import type { LozengeProps } from '@forge/react';
@@ -36,8 +37,14 @@ export const TagList = ({ tags }: { tags: string[] }) =>
     </TagGroup>
   ) : null;
 
+/** Renders an Atlassian user, or a plain name for fictional demo teammates (their ids are not real accounts). */
+export const PersonName = ({ accountId, displayName }: { accountId: string; displayName?: string }) =>
+  DEMO_PEOPLE[accountId] || accountId.startsWith('demo-')
+    ? <Text weight="medium">{displayName ?? DEMO_PEOPLE[accountId] ?? accountId}</Text>
+    : <User accountId={accountId} />;
+
 export const Owner = ({ accountId }: { accountId: string | null }) =>
-  accountId ? <User accountId={accountId} /> : <Text color="color.text.subtlest">No owner</Text>;
+  accountId ? <PersonName accountId={accountId} /> : <Text color="color.text.subtlest">No owner</Text>;
 
 export function issueUrl(siteUrl: string | undefined, key: string): string {
   return siteUrl ? `${siteUrl}/browse/${key}` : `/browse/${key}`;

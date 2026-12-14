@@ -3,7 +3,7 @@ import {
   Box, Button, Heading, Inline, Link, Lozenge, SectionMessage, Stack, Text, User, xcss,
 } from '@forge/react';
 import type { Goal, Person, PrecedentBrief, RankedDecision, RelatedWork } from '../../types';
-import { DecisionMeta, decisionRef, issueUrl, StatusLozenge, TagList } from './decision-bits';
+import { DecisionMeta, decisionRef, issueUrl, PersonName, StatusLozenge, TagList } from './decision-bits';
 
 const VERDICT: Record<PrecedentBrief['verdict'], {
   appearance: 'success' | 'warning' | 'error'; title: string; body: (b: PrecedentBrief) => string;
@@ -123,7 +123,7 @@ export const PeopleList = ({ people }: { people: Person[] }) => (
   <Stack space="space.100">
     {people.map((p) => (
       <Inline key={p.accountId} space="space.100" alignBlock="center" shouldWrap>
-        <User accountId={p.accountId} />
+        <PersonName accountId={p.accountId} displayName={p.displayName} />
         <Text size="small" color="color.text.subtle">{p.why}</Text>
       </Inline>
     ))}

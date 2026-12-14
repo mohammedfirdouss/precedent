@@ -5,7 +5,7 @@ import {
 import type { Suggestion } from '../../types';
 import { call } from '../api';
 import { AsyncView, errorMessage, useAsync } from './async';
-import { decisionRef, formatDate, issueUrl, StatusLozenge } from './decision-bits';
+import { decisionRef, formatDate, issueUrl, PersonName, StatusLozenge } from './decision-bits';
 import { DecisionFormModal } from './decision-form';
 
 const card = xcss({
@@ -55,7 +55,7 @@ const SuggestionCard = ({ s, siteUrl, busy, onAccept, onDismiss }: {
         <Box xcss={quote}><Text>“{s.excerpt}”</Text></Box>
         <Inline spread="space-between" alignBlock="center" shouldWrap space="space.100">
           {s.authorAccountId
-            ? <Inline space="space.050" alignBlock="center"><Text size="small" color="color.text.subtle">Said by</Text><User accountId={s.authorAccountId} /></Inline>
+            ? <Inline space="space.050" alignBlock="center"><Text size="small" color="color.text.subtle">Said by</Text><PersonName accountId={s.authorAccountId} /></Inline>
             : <Text size="small" color="color.text.subtlest">Author unknown</Text>}
           <ButtonGroup>
             <Button appearance="subtle" isDisabled={busy} onClick={onDismiss}>Dismiss</Button>
