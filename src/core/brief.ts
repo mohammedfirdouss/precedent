@@ -43,7 +43,7 @@ function ownerName(r: RankedDecision, names: Record<string, string>): string {
 
 function line(r: RankedDecision, names: Record<string, string>): string {
   const d = r.decision;
-  const src = d.sourceKey ? (d.sourceUrl ? ` · [${d.sourceKey}](${d.sourceUrl})` : ` · ${d.sourceKey}`) : '';
+  const src = d.sourceType === 'DEMO' ? ' · sample data' : d.sourceKey ? (d.sourceUrl ? ` · [${d.sourceKey}](${d.sourceUrl})` : ` · ${d.sourceKey}`) : '';
   return `**DEC-${d.id} · ${escapeMd(d.title)}** — ${d.status}, ${escapeMd(ownerName(r, names))} / ${day(d.createdAt)}${src}`;
 }
 

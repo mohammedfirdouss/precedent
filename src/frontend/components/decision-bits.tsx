@@ -51,6 +51,10 @@ export function issueUrl(siteUrl: string | undefined, key: string): string {
 }
 
 export const SourceLink = ({ decision, siteUrl }: { decision: Decision; siteUrl?: string }) => {
+  // Sample decisions cite issues that don't exist on this site, so show them as text, not dead links.
+  if (decision.sourceKey && decision.sourceType === 'DEMO') {
+    return <Text color="color.text.subtle">{decision.sourceKey} (sample)</Text>;
+  }
   if (decision.sourceKey) {
     return <Link href={decision.sourceUrl ?? issueUrl(siteUrl, decision.sourceKey)} openNewTab>{decision.sourceKey}</Link>;
   }

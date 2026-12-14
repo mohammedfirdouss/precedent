@@ -218,7 +218,7 @@ export async function seedDemo(): Promise<{ decisions: number; suggestions: numb
     const existing = await findDecisionIdByTitle(d.title);
     if (existing) { ids.set(d.title, existing); continue; }
     const { ageDays, supersededByTitle: _s, ...input } = d;
-    const row = await insertDecision({ ...input, sourceType: 'JIRA_ISSUE' }, d.ownerAccountId ?? null, new Date(now - ageDays * 86_400_000));
+    const row = await insertDecision({ ...input, sourceType: 'DEMO' }, d.ownerAccountId ?? null, new Date(now - ageDays * 86_400_000));
     ids.set(d.title, row.id);
     created.push(row);
   }
