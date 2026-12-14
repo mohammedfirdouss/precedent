@@ -1,6 +1,6 @@
 // Decisions table: row mapping and parameterised queries.
 import type { Decision, DecisionInput, DecisionStatus } from '../types';
-import { exec, fromSqlDate, query, toSqlDate } from './migrate';
+import { exec, fromSqlDate, query, sqlInt, toSqlDate } from './migrate';
 
 export const STATUSES: DecisionStatus[] = ['DECIDED', 'REJECTED', 'SUPERSEDED', 'PROPOSED'];
 export const LEDGER_CAP = 2000;
@@ -38,18 +38,31 @@ export function rowToDecision(r: DecisionRow): Decision {
 
 const COLS = 'id, title, statement, rationale, status, tags, owner_account_id, source_type, source_key, source_url, superseded_by, created_by, created_at, updated_at';
 
+/**
+ * Forge SQL is TiDB, whose AUTO_INCREMENT hands out ids in per-node blocks (DEC-10 next to DEC-30009).
+ * Decision ids are user-facing ("DEC-7"), so assign them sequentially and retry on a rare collision.
+ */
 export async function insertDecision(input: DecisionInput, actor: string | null, createdAt?: Date): Promise<Decision> {
   const now = toSqlDate(createdAt ?? new Date());
-  const r = await exec(
-    `INSERT INTO decisions (title, statement, rationale, status, tags, owner_account_id, source_type, source_key, source_url, created_by, created_at, updated_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-    input.title, input.statement, input.rationale ?? '', input.status ?? 'DECIDED', normalizeTags(input.tags).join(','),
-    input.ownerAccountId ?? actor ?? null, input.sourceType ?? 'MANUAL', input.sourceKey ?? null, input.sourceUrl ?? null,
-    actor, now, now,
-  );
-  const d = await getDecisionById(r.insertId);
-  if (!d) throw new Error('Decision was not saved');
-  return d;
+  for (let attempt = 0; ; attempt++) {
+    const [{ next }] = await query<{ next: number | string }>('SELECT COALESCE(MAX(id), 0) + 1 AS next FROM decisions');
+    const id = Number(next);
+    try {
+      await exec(
+        `INSERT INTO decisions (id, title, statement, rationale, status, tags, owner_account_id, source_type, source_key, source_url, created_by, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        id, input.title, input.statement, input.rationale ?? '', input.status ?? 'DECIDED', normalizeTags(input.tags).join(','),
+        input.ownerAccountId ?? actor ?? null, input.sourceType ?? 'MANUAL', input.sourceKey ?? null, input.sourceUrl ?? null,
+        actor, now, now,
+      );
+    } catch (e) {
+      if (attempt < 3 && /duplicate|1062/i.test(JSON.stringify((e as { context?: unknown })?.context ?? '') + String(e))) continue;
+      throw e;
+    }
+    const d = await getDecisionById(id);
+    if (!d) throw new Error('Decision was not saved');
+    return d;
+  }
 }
 
 export async function getDecisionById(id: number): Promise<Decision | null> {
@@ -64,7 +77,7 @@ export async function findDecisionIdByTitle(title: string): Promise<number | nul
 
 /** The whole ledger, newest first, capped. Ranking happens in memory. */
 export async function loadLedger(cap = LEDGER_CAP): Promise<Decision[]> {
-  const rows = await query<DecisionRow>(`SELECT ${COLS} FROM decisions ORDER BY updated_at DESC, id DESC LIMIT ?`, cap);
+  const rows = await query<DecisionRow>(`SELECT ${COLS} FROM decisions ORDER BY updated_at DESC, id DESC LIMIT ${sqlInt(cap)}`);
   return rows.map(rowToDecision);
 }
 
@@ -75,7 +88,7 @@ export async function pageDecisions(f: { status?: DecisionStatus; tag?: string; 
   if (f.tag) { where.push("CONCAT(',', tags, ',') LIKE ?"); params.push(`%,${normalizeTags([f.tag])[0] ?? ''},%`); }
   const w = where.length ? `WHERE ${where.join(' AND ')}` : '';
   const [count] = await query<{ n: number }>(`SELECT COUNT(*) AS n FROM decisions ${w}`, ...params);
-  const rows = await query<DecisionRow>(`SELECT ${COLS} FROM decisions ${w} ORDER BY updated_at DESC, id DESC LIMIT ? OFFSET ?`, ...params, f.limit, f.offset);
+  const rows = await query<DecisionRow>(`SELECT ${COLS} FROM decisions ${w} ORDER BY updated_at DESC, id DESC LIMIT ${sqlInt(f.limit)} OFFSET ${sqlInt(f.offset, 1e9)}`, ...params);
   return { items: rows.map(rowToDecision), total: Number(count?.n ?? 0) };
 }
 
@@ -88,7 +101,7 @@ export async function countByStatus(): Promise<{ status: string; n: number }[]> 
 }
 
 export async function allTags(): Promise<string[]> {
-  const rows = await query<{ tags: string | null }>("SELECT tags FROM decisions WHERE tags <> '' LIMIT ?", LEDGER_CAP);
+  const rows = await query<{ tags: string | null }>(`SELECT tags FROM decisions WHERE tags <> '' LIMIT ${sqlInt(LEDGER_CAP)}`);
   return rows.flatMap((r) => normalizeTags(r.tags ?? ''));
 }
 

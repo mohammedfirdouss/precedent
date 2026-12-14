@@ -1,6 +1,6 @@
 // Suggested decisions harvested from comments.
 import type { DecisionStatus, Suggestion } from '../types';
-import { exec, fromSqlDate, query, toSqlDate } from './migrate';
+import { exec, fromSqlDate, query, sqlInt, toSqlDate } from './migrate';
 
 interface SuggestionRow {
   id: number; issue_key: string; comment_id: string | null; author_account_id: string | null; excerpt: string;
@@ -35,8 +35,8 @@ export async function insertSuggestion(s: { issueKey: string; commentId: string 
 
 export async function listSuggestionRows(state?: Suggestion['state'], limit = 200): Promise<Suggestion[]> {
   const rows = state
-    ? await query<SuggestionRow>(`SELECT ${COLS} FROM suggestions WHERE state = ? ORDER BY created_at DESC, id DESC LIMIT ?`, state, limit)
-    : await query<SuggestionRow>(`SELECT ${COLS} FROM suggestions ORDER BY created_at DESC, id DESC LIMIT ?`, limit);
+    ? await query<SuggestionRow>(`SELECT ${COLS} FROM suggestions WHERE state = ? ORDER BY created_at DESC, id DESC LIMIT ${sqlInt(limit)}`, state)
+    : await query<SuggestionRow>(`SELECT ${COLS} FROM suggestions ORDER BY created_at DESC, id DESC LIMIT ${sqlInt(limit)}`);
   return rows.map(rowToSuggestion);
 }
 

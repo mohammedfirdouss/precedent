@@ -56,15 +56,26 @@ export function ensureSchema(): Promise<void> {
 }
 
 /** Parameterised query after the schema exists. */
+/** Log the details @forge/sql keeps off the message (code, suggestion, context), then rethrow. */
+function logSqlError(where: string, text: string, e: unknown): never {
+  const err = e as { code?: string; suggestion?: string; context?: unknown; migrationName?: string; cause?: unknown; message?: string };
+  console.error(`sql ${where} failed`, JSON.stringify({
+    message: err?.message, code: err?.code, suggestion: err?.suggestion, context: err?.context,
+    migration: err?.migrationName, cause: (err?.cause as { message?: string; code?: string; context?: unknown }) ?? undefined,
+    sql: text.replace(/\s+/g, ' ').slice(0, 200),
+  }));
+  throw e;
+}
+
 export async function query<T>(text: string, ...params: unknown[]): Promise<T[]> {
-  await ensureSchema();
-  const res = await sql.prepare<T>(text).bindParams(...params).execute();
+  await ensureSchema().catch((e) => logSqlError('migrate', 'ensureSchema', e));
+  const res = await sql.prepare<T>(text).bindParams(...params).execute().catch((e) => logSqlError('query', text, e));
   return (res.rows ?? []) as T[];
 }
 
 export async function exec(text: string, ...params: unknown[]): Promise<{ insertId: number; affectedRows: number }> {
-  await ensureSchema();
-  const res = await sql.prepare<{ insertId: number; affectedRows: number }>(text).bindParams(...params).execute();
+  await ensureSchema().catch((e) => logSqlError('migrate', 'ensureSchema', e));
+  const res = await sql.prepare<{ insertId: number; affectedRows: number }>(text).bindParams(...params).execute().catch((e) => logSqlError('exec', text, e));
   const rows = res.rows as unknown as { insertId?: number; affectedRows?: number };
   return { insertId: Number(rows?.insertId ?? 0), affectedRows: Number(rows?.affectedRows ?? 0) };
 }
@@ -83,4 +94,10 @@ export function fromSqlDate(v: unknown): string {
     return Number.isFinite(t) ? new Date(t).toISOString() : v;
   }
   return new Date(0).toISOString();
+}
+
+/** Forge SQL rejects bound LIMIT/OFFSET params, so these are inlined: clamp to a safe non-negative integer first. */
+export function sqlInt(n: unknown, max = 10000): number {
+  const v = Math.floor(Number(n));
+  return Number.isFinite(v) ? Math.min(Math.max(v, 0), max) : 0;
 }
