@@ -68,12 +68,14 @@ describe('input parsing', () => {
     expect(parseLimit('5', 10, 25)).toBe(5);
     expect(parseLimit(999, 10, 25)).toBe(25);
     expect(parseLimit('lots', 10, 25)).toBe(10);
+    expect(parseLimit('  ', 10, 25)).toBe(10);
   });
 });
 
 describe('detectVia', () => {
   it('defaults to AGENT', () => expect(detectVia({ context: { jira: { issueKey: 'ENG-1' } } }, user)).toBe('AGENT'));
   it('spots an MCP marker', () => expect(detectVia({ context: { moduleKey: 'precedent-mcp' } }, user)).toBe('MCP'));
+  it('ignores urls that happen to contain mcp', () => expect(detectVia({ context: { jira: { url: 'https://mcp-labs.atlassian.net/browse/X-1' } } }, user)).toBe('AGENT'));
   it('spots an automation marker', () => expect(detectVia({}, { accountId: 'a', source: 'automation' })).toBe('AUTOMATION'));
 });
 
@@ -96,6 +98,12 @@ describe('check-precedent', () => {
     expect(out.relatedDecisions.map((d: any) => d.id)).toEqual(['DEC-8']);
     expect(out.markdown.length).toBeLessThanOrEqual(3000);
     expect(JSON.stringify(out).length).toBeLessThan(6000);
+  });
+
+  it('reads the key from the viewed url when issueKey is not a key', async () => {
+    svc.checkPrecedent.mockResolvedValue(brief);
+    await checkPrecedentAction({ context: { jira: { issueKey: 5, url: 'https://x.atlassian.net/browse/ENG-5' } } }, user);
+    expect(svc.checkPrecedent).toHaveBeenCalledWith('ENG-5', 'AGENT');
   });
 
   it('prefers a valid explicit key', async () => {
@@ -192,19 +200,28 @@ describe('record-decision', () => {
   it('records with identity from context, never from input', async () => {
     svc.recordDecision.mockResolvedValue(decision());
     const out: any = await recordDecisionAction(
-      { ...base, ownerAccountId: 'evil', tags: 'DB, billing', issueKey: 'eng-1', context: { jira: { issueKey: 'ENG-1', url: 'https://x/browse/ENG-1' } } },
+      { ...base, ownerAccountId: 'evil', tags: 'DB, billing', issueKey: 'eng-1', context: { jira: { issueKey: 'ENG-1', url: 'https://x.atlassian.net/browse/ENG-1' } } },
       user,
     );
     expect(svc.recordDecision).toHaveBeenCalledWith(
-      expect.objectContaining({ ownerAccountId: 'acc-1', status: 'DECIDED', tags: ['db', 'billing'], sourceType: 'AGENT', sourceKey: 'ENG-1', sourceUrl: 'https://x/browse/ENG-1' }),
+      expect.objectContaining({ ownerAccountId: 'acc-1', status: 'DECIDED', tags: ['db', 'billing'], sourceType: 'AGENT', sourceKey: 'ENG-1', sourceUrl: 'https://x.atlassian.net/browse/ENG-1' }),
       'acc-1',
     );
     expect(out).toMatchObject({ ok: true, recorded: true, decision: { id: 'DEC-7' } });
   });
   it('does not attach the viewed url to a different issue', async () => {
     svc.recordDecision.mockResolvedValue(decision());
-    await recordDecisionAction({ ...base, issueKey: 'OPS-2', context: { jira: { issueKey: 'ENG-1', url: 'https://x/browse/ENG-1' } } }, user);
+    await recordDecisionAction({ ...base, issueKey: 'OPS-2', context: { jira: { issueKey: 'ENG-1', url: 'https://x.atlassian.net/browse/ENG-1' } } }, user);
     expect(svc.recordDecision.mock.calls[0][0]).toMatchObject({ sourceKey: 'OPS-2', sourceUrl: null });
+  });
+  it('drops a source url outside Atlassian', async () => {
+    svc.recordDecision.mockResolvedValue(decision());
+    await recordDecisionAction({ ...base, context: { jira: { issueKey: 'ENG-1', url: 'https://evil.example/browse/ENG-1' } } }, user);
+    expect(svc.recordDecision.mock.calls[0][0]).toMatchObject({ sourceKey: 'ENG-1', sourceUrl: null });
+  });
+  it('does not echo huge inputs back', async () => {
+    const out = await getDecisionAction({ decisionId: 'x'.repeat(1_000_000) }, user);
+    expect(JSON.stringify(out).length).toBeLessThan(500);
   });
   it('refuses without a signed-in user', async () => {
     expect(await recordDecisionAction(base, {})).toMatchObject({ ok: false });
@@ -214,5 +231,41 @@ describe('record-decision', () => {
     expect(await recordDecisionAction({ title: 'x' }, user)).toMatchObject({ ok: false });
     expect(await recordDecisionAction({ ...base, status: 'superseded' }, user)).toMatchObject({ ok: false });
     expect(svc.recordDecision).not.toHaveBeenCalled();
+  });
+});
+
+describe('parser properties', () => {
+  const alphabet = 'abcXYZ019 -_,;#\n/éü😀DEC';
+  const rand = (seed: number) => () => ((seed = (seed * 1103515245 + 12345) % 2 ** 31) / 2 ** 31);
+  const strings = (n: number) => {
+    const r = rand(42);
+    return Array.from({ length: n }, () => Array.from({ length: Math.floor(r() * 30) }, () => alphabet[Math.floor(r() * alphabet.length)]).join(''));
+  };
+
+  it('parsers are idempotent on their own output', () => {
+    for (const s of strings(2000)) {
+      const key = parseIssueKey(s);
+      if (key) expect(parseIssueKey(key)).toBe(key);
+      const tags = parseTags(s);
+      expect(parseTags(tags.join(','))).toEqual(tags);
+      const id = parseDecisionId(s);
+      if (id) expect(parseDecisionId(`DEC-${id}`)).toBe(id);
+      const status = parseStatus(s);
+      if (status) expect(parseStatus(status)).toBe(status);
+      const limit = parseLimit(s, 10, 25);
+      expect(limit).toBeGreaterThanOrEqual(1);
+      expect(limit).toBeLessThanOrEqual(25);
+    }
+  });
+
+  it('handles huge and unicode input without throwing', async () => {
+    svc.searchDecisions.mockResolvedValue([]);
+    const huge = 'ß😀'.repeat(200_000);
+    expect(parseIssueKey(huge)).toBeNull();
+    expect(Array.from(parseTags(huge)[0]).length).toBeLessThanOrEqual(40);
+    await searchDecisionsAction({ query: huge }, user);
+    expect(svc.searchDecisions.mock.calls[0][0].length).toBeLessThanOrEqual(300);
+    expect(await getDecisionAction({ decisionId: { evil: true } }, user)).toMatchObject({ ok: false });
+    expect(await checkPrecedentAction(null, undefined)).toMatchObject({ ok: false });
   });
 });

@@ -20,7 +20,7 @@ interface InvocationContext {
 type Context = { accountId?: string; [k: string]: unknown } | undefined;
 type Via = 'AGENT' | 'MCP' | 'AUTOMATION';
 
-const MAX_MARKDOWN = 3000;
+const MAX_MARKDOWN = 2500;
 const ISSUE_KEY = /\b([A-Z][A-Z0-9_]{0,19}-[1-9]\d{0,8})\b/;
 const STATUS_ALIASES: Record<string, DecisionStatus> = {
   DECIDED: 'DECIDED', ACCEPTED: 'DECIDED', APPROVED: 'DECIDED', AGREED: 'DECIDED',
@@ -53,13 +53,13 @@ export function parseTags(raw: unknown): string[] {
   const parts = Array.isArray(raw) ? raw : typeof raw === 'string' ? raw.split(/[,;\n]/) : [];
   const tags = parts
     .filter((t): t is string => typeof t === 'string')
-    .map((t) => t.trim().toLowerCase().replace(/^#/, '').replace(/\s+/g, '-').slice(0, 40))
+    .map((t) => Array.from(t.toLowerCase().replace(/^[\s#]+/, '').trim().replace(/\s+/g, '-')).slice(0, 40).join(''))
     .filter(Boolean);
   return [...new Set(tags)].slice(0, 10);
 }
 
 export function parseLimit(raw: unknown, fallback: number, max: number): number {
-  const n = typeof raw === 'number' ? raw : typeof raw === 'string' ? Number(raw.trim()) : NaN;
+  const n = typeof raw === 'number' ? raw : typeof raw === 'string' && raw.trim() ? Number(raw.trim()) : NaN;
   return Number.isFinite(n) ? Math.min(max, Math.max(1, Math.floor(n))) : fallback;
 }
 
@@ -73,7 +73,8 @@ function clip(s: string | null | undefined, max: number): string {
 }
 
 function contextIssueKey(payload: Payload): string | null {
-  return parseIssueKey(payload.context?.jira?.issueKey);
+  const jira = payload.context?.jira;
+  return parseIssueKey(jira?.issueKey) ?? parseIssueKey(typeof jira?.url === 'string' ? jira.url.match(/\/browse\/([^/?#]+)/)?.[1] : null);
 }
 
 // Forge does not document an invocation-source field, so this looks for any MCP or automation
@@ -84,11 +85,11 @@ export function detectVia(payload: Payload, context: Context): Via {
     if (!obj || typeof obj !== 'object') continue;
     for (const [k, v] of Object.entries(obj)) {
       values.push(k);
-      if (typeof v === 'string') values.push(v);
+      if (typeof v === 'string' && !/^https?:/i.test(v)) values.push(v);
       else if (v && typeof v === 'object' && !Array.isArray(v)) {
         for (const [k2, v2] of Object.entries(v)) {
           values.push(k2);
-          if (typeof v2 === 'string') values.push(v2);
+          if (typeof v2 === 'string' && !/^https?:/i.test(v2)) values.push(v2);
         }
       }
     }
@@ -106,7 +107,7 @@ function decisionRef(id: number | null): string | null {
 function compactDecision(d: Decision, detail = false) {
   return {
     id: decisionRef(d.id),
-    title: d.title,
+    title: clip(d.title, 160),
     status: d.status,
     statement: clip(d.statement, detail ? 2000 : 280),
     rationale: clip(d.rationale, detail ? 2000 : 280),
@@ -120,11 +121,11 @@ function compactDecision(d: Decision, detail = false) {
 }
 
 function compactRanked(r: RankedDecision) {
-  return { ...compactDecision(r.decision), score: Math.round(r.score * 100) / 100, conflict: r.conflict, reason: r.reason };
+  return { ...compactDecision(r.decision), score: Math.round(r.score * 100) / 100, conflict: r.conflict, reason: clip(r.reason, 200) };
 }
 
 function compactPerson(p: Person) {
-  return { accountId: p.accountId, displayName: p.displayName ?? null, why: p.why };
+  return { accountId: p.accountId, displayName: p.displayName ?? null, why: clip(p.why, 160) };
 }
 
 type Result = Record<string, unknown>;
@@ -155,12 +156,12 @@ export const checkPrecedentAction = action('check-precedent', async (payload, co
   return {
     issueKey: brief.issueKey,
     verdict: brief.verdict,
-    summary: brief.summary,
+    summary: clip(brief.summary, 300),
     conflicts: brief.conflicts.slice(0, 5).map(compactRanked),
     relatedDecisions: brief.matches.filter((m) => !conflictIds.has(m.decision.id)).slice(0, 5).map(compactRanked),
     loopIn: brief.people.slice(0, 5).map(compactPerson),
-    relatedWork: brief.relatedWork.slice(0, 5),
-    goals: brief.goals.slice(0, 3),
+    relatedWork: brief.relatedWork.slice(0, 5).map((w) => ({ ...w, title: clip(w.title, 120) })),
+    goals: brief.goals.slice(0, 3).map((g) => ({ ...g, name: clip(g.name, 120) })),
     markdown: clip(brief.markdown, MAX_MARKDOWN),
   };
 });
@@ -173,7 +174,7 @@ export const searchDecisionsAction = action('search-decisions', async (payload) 
   return {
     query,
     status: status ?? null,
-    ...(payload.status && !status ? { note: `Ignored unknown status "${String(payload.status)}". Valid: DECIDED, REJECTED, SUPERSEDED, PROPOSED.` } : {}),
+    ...(payload.status && !status ? { note: `Ignored unknown status "${clip(String(payload.status), 40)}". Valid: DECIDED, REJECTED, SUPERSEDED, PROPOSED.` } : {}),
     count: results.length,
     decisions: results.map(compactRanked),
     ...(results.length === 0 ? { hint: 'No recorded decision matches. Say so plainly; do not infer one.' } : {}),
@@ -182,7 +183,7 @@ export const searchDecisionsAction = action('search-decisions', async (payload) 
 
 export const getDecisionAction = action('get-decision', async (payload) => {
   const id = parseDecisionId(payload.decisionId);
-  if (!id) throw new InputError(`"${String(payload.decisionId ?? '')}" is not a decision id. Use a number like 7 or DEC-7.`);
+  if (!id) throw new InputError(`"${clip(String(payload.decisionId ?? ''), 40)}" is not a decision id. Use a number like 7 or DEC-7.`);
   const decision = await getDecision(id);
   if (!decision) return { found: false, message: `DEC-${id} does not exist. Use search-decisions to find the right decision.` };
   return { found: true, decision: compactDecision(decision, true) };
@@ -245,7 +246,7 @@ export const recordDecisionAction = action('record-decision', async (payload, co
       ownerAccountId: accountId,
       sourceType: 'AGENT',
       sourceKey,
-      sourceUrl: sourceKey && sourceKey === viewKey && typeof viewUrl === 'string' ? viewUrl : null,
+      sourceUrl: sourceKey && sourceKey === viewKey && typeof viewUrl === 'string' && /^https:\/\/[a-z0-9-]+\.(atlassian\.net|jira\.com)\//i.test(viewUrl) ? viewUrl : null,
     },
     accountId,
   );
