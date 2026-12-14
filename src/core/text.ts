@@ -96,3 +96,13 @@ export function terms(text: unknown): string[] {
 export function isStopword(w: string): boolean {
   return STOPWORDS.has(w.toLowerCase());
 }
+
+/** Map each content token back to a readable word from the text ("enterpris" -> "enterprise"), for display. */
+export function surfaceWords(text: unknown): Map<string, string> {
+  const out = new Map<string, string>();
+  for (const w of words(text)) {
+    const [t] = tokenize(w);
+    if (t && !out.has(t)) out.set(t, w);
+  }
+  return out;
+}

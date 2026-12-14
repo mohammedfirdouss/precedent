@@ -8,6 +8,7 @@ export interface DecisionInput { title: string; statement: string; rationale?: s
   status?: DecisionStatus; tags?: string[]; ownerAccountId?: string | null;
   sourceType?: string; sourceKey?: string | null; sourceUrl?: string | null; }
 export interface RankedDecision { decision: Decision; score: number; matchedTerms: string[];
+  /** Readable forms of the matched words, for display. */ matchedWords?: string[];
   conflict: boolean; reason: string; }
 export interface Person { accountId: string; displayName?: string; why: string; }
 export interface RelatedWork { key: string; title: string; relation: string; url?: string; }

@@ -65,10 +65,10 @@ const quote = xcss({
   backgroundColor: 'color.background.neutral.subtle.hovered',
 });
 
-function relevance(score: number, top: number): { label: string; appearance: 'success' | 'inprogress' | 'default' } {
-  const ratio = top > 0 ? score / top : 0;
-  if (ratio >= 0.66) return { label: 'Strong match', appearance: 'success' };
-  if (ratio >= 0.33) return { label: 'Possible match', appearance: 'inprogress' };
+// Absolute score bands (scores are 0..1 from core/rank): relative bands made a weak top hit look "strong".
+function relevance(score: number, _top: number): { label: string; appearance: 'success' | 'inprogress' | 'default' } {
+  if (score >= 0.6) return { label: 'Strong match', appearance: 'success' };
+  if (score >= 0.35) return { label: 'Possible match', appearance: 'inprogress' };
   return { label: 'Loose match', appearance: 'default' };
 }
 
@@ -88,8 +88,8 @@ export const RelatedDecision = ({ match, topScore, siteUrl }: { match: RankedDec
             <Inline space="space.100" alignBlock="center" shouldWrap>
               <StatusLozenge status={d.status} />
               <Lozenge appearance={rel.appearance}>{rel.label}</Lozenge>
-              {match.matchedTerms.length > 0 && (
-                <Text size="small" color="color.text.subtle">Matched on: {match.matchedTerms.slice(0, 4).join(', ')}</Text>
+              {(match.matchedWords ?? match.matchedTerms).length > 0 && (
+                <Text size="small" color="color.text.subtle">Matched on: {(match.matchedWords ?? match.matchedTerms.filter((t) => !t.includes('_'))).slice(0, 4).join(', ')}</Text>
               )}
             </Inline>
           </Stack>

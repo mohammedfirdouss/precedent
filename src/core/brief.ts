@@ -2,7 +2,7 @@
 import type { Goal, Person, PrecedentBrief, RankedDecision, RelatedWork } from '../types';
 import { verdictOf } from './rank';
 
-const MIN_SHOWN = 0.15;
+const MIN_SHOWN = 0.2;
 
 export interface BriefInput {
   issueKey: string;
@@ -80,7 +80,7 @@ export function buildBrief(input: BriefInput): PrecedentBrief {
   const names = input.names ?? {};
   const maxMatches = input.maxMatches ?? 5;
   const conflicts = input.ranked.filter((r) => r.conflict);
-  const matches = input.ranked.filter((r) => !r.conflict).slice(0, maxMatches);
+  const matches = input.ranked.filter((r) => !r.conflict && r.score >= MIN_SHOWN).slice(0, maxMatches);
   const verdict = verdictOf(input.ranked);
   const shown = [...conflicts, ...matches.filter((r) => r.score >= MIN_SHOWN)];
   const people = mergePeople(ownersAsPeople(shown, names), input.people).slice(0, 8);

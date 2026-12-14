@@ -1,6 +1,6 @@
 // BM25 ranking of decisions against an issue, plus explainable conflict detection. Pure.
 import type { Decision, PrecedentBrief, RankedDecision } from '../types';
-import { terms, tokenize, words } from './text';
+import { surfaceWords, terms, tokenize, words } from './text';
 
 export interface IssueQuery {
   key?: string | null;
@@ -228,7 +228,8 @@ export function rankDecisions(decisions: Decision[], q: IssueQuery, opts: RankOp
     const score = Math.round((1 - Math.exp(-raw / SCALE)) * 1000) / 1000;
     if (score < minScore) continue;
 
-    const plain = matched.filter((t) => !t.includes('_'));
+    const surface = surfaceWords(`${q.text} ${x.d.title} ${x.d.statement} ${(x.d.tags ?? []).join(' ')}`);
+    const plain = matched.filter((t) => !t.includes('_')).map((t) => surface.get(t) ?? t);
     if (plain.length) why.unshift(`matches ${plain.slice(0, 4).map((t) => `"${t}"`).join(', ')}`);
     if (x.d.status === 'SUPERSEDED') why.push(x.d.supersededBy ? `superseded by DEC-${x.d.supersededBy}` : 'superseded');
 
@@ -237,6 +238,7 @@ export function rankDecisions(decisions: Decision[], q: IssueQuery, opts: RankOp
       decision: x.d,
       score,
       matchedTerms: matched,
+      matchedWords: plain,
       conflict: conflictReason !== null,
       reason: conflictReason ?? (why.join('; ') || 'related'),
     });
