@@ -64,3 +64,7 @@ More detail: [design](docs/design.md) · [Teamwork Graph](docs/teamwork-graph.md
 ## License
 
 MIT
+
+## Privacy and terms
+
+[Privacy policy](PRIVACY.md) · [Terms of service](TERMS.md)
