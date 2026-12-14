@@ -1,5 +1,5 @@
 app:
-  id: ari:cloud:ecosystem::app/00000000-0000-0000-0000-000000000000
+  id: ari:cloud:ecosystem::app/5eb1a33b-ecb9-464b-b86f-42cb971a834a
   runtime:
     name: nodejs24.x
     memoryMB: 512
@@ -34,7 +34,8 @@ modules:
   rovo:agent:
     - key: precedent-agent
       name: Precedent
-      description: Checks what your team already decided before you build. Finds related decisions, conflicts, and who to loop in.
+      description: Checks what your team already decided before you build. Finds
+        related decisions, conflicts, and who to loop in.
       icon: resource:icons;precedent.svg
       prompt: resource:prompts;agent.md
       conversationStarters:
@@ -80,16 +81,16 @@ modules:
       function: action-check-precedent
       actionVerb: GET
       description: |
-        Check a Jira work item against the team's decision log. Returns related past decisions,
-        conflicts with earlier decisions (including rejected approaches), people to loop in,
-        related work and goals from the Teamwork Graph, and a verdict (CLEAR, CHECK, CONFLICT).
-        Use this before starting, estimating, or reviewing any work item.
+        Check a Jira work item against the team's decision log: related past decisions, conflicts
+        (incl. rejected approaches), people to loop in, related work and goals, and a verdict.
+        Use before starting, estimating or reviewing work.
       inputs:
         issueKey:
           title: Work item key
           type: string
           required: false
-          description: The Jira work item key, e.g. ENG-42. Omit to use the work item currently in view.
+          description: The Jira work item key, e.g. ENG-42. Omit to use the work item
+            currently in view.
     - key: search-decisions
       name: Search decisions
       function: action-search-decisions
@@ -112,7 +113,8 @@ modules:
       name: Get decision
       function: action-get-decision
       actionVerb: GET
-      description: Get the full record of one decision by its id (e.g. 7 or DEC-7), including rationale and source.
+      description: Get the full record of one decision by its id (e.g. 7 or DEC-7),
+        including rationale and source.
       inputs:
         decisionId:
           title: Decision id
@@ -136,7 +138,8 @@ modules:
       name: List suggested decisions
       function: action-list-suggestions
       actionVerb: GET
-      description: List decisions Precedent detected in recent Jira comments that are waiting to be confirmed into the decision log.
+      description: List decisions Precedent detected in recent Jira comments that are
+        waiting to be confirmed into the decision log.
       inputs:
         limit:
           title: Limit
@@ -170,7 +173,8 @@ modules:
           title: Status
           type: string
           required: false
-          description: DECIDED (default), REJECTED (an approach decided against), or PROPOSED.
+          description: DECIDED (default), REJECTED (an approach decided against), or
+            PROPOSED.
         tags:
           title: Tags
           type: string
@@ -200,18 +204,20 @@ modules:
             - key: connectionDetails
               type: header
               title: Precedent decision log
-              description: Sync this site's Precedent decisions into the Teamwork Graph so Rovo Search, Rovo Chat and Smart Links can find them.
+              description: Sync this site's Precedent decisions into the Teamwork Graph so
+                Rovo Search, Rovo Chat and Smart Links can find them.
               properties:
                 - key: label
                   label: Connection label
                   type: string
                   isRequired: false
           validateConnection:
-            function: graph-validate-connection
+            function: graph-validate
           instructions:
-            - 1. Click Connect. No credentials are needed; decisions are already stored in your site.
+            - 1. Click Connect. No credentials are needed; decisions are already
+              stored in your site.
         onConnectionChange:
-          function: graph-on-connection-change
+          function: graph-conn-change
 
   trigger:
     - key: harvest-on-comment
@@ -243,9 +249,9 @@ modules:
       handler: index.listSuggestionsAction
     - key: action-record-decision
       handler: index.recordDecisionAction
-    - key: graph-validate-connection
+    - key: graph-validate
       handler: index.validateConnection
-    - key: graph-on-connection-change
+    - key: graph-conn-change
       handler: index.onConnectionChange
     - key: trigger-issue-commented
       handler: index.onIssueCommented
