@@ -5,7 +5,7 @@ import ForgeReconciler, {
 import { rovo } from '@forge/bridge';
 import { call } from './api';
 import type { PrecedentBrief } from '../types';
-import { AsyncView, errorMessage, useAsync } from './components/async';
+import { AsyncView, errorMessage, Loading, useAsync } from './components/async';
 import {
   ConflictCard, PeopleList, RelatedDecision, RelatedWorkList, SectionHeading, VerdictHeader,
 } from './components/brief';
@@ -29,7 +29,7 @@ const App = () => {
   const [recording, setRecording] = useState(false);
   const [notice, setNotice] = useState<{ appearance: 'success' | 'warning'; text: string } | null>(null);
 
-  if (!context) return <AsyncView value={{ state: 'loading' }} label="Checking for precedent" onRetry={reload}>{() => null}</AsyncView>;
+  if (!context) return <Loading label="Checking for precedent" />;
 
   const askRovo = async () => {
     try {
