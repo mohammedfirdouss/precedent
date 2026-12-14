@@ -14,7 +14,7 @@ A Jira app that tells you what your team already decided before you start buildi
 
 ## Inspiration
 
-On every team I've worked with, the same arguments come back. Someone opens a ticket to add SAML, and nobody remembers that the team rejected SAML six months ago and why. The answer is in a comment thread nobody can find. AI coding tools make this worse, because they build exactly what the ticket says, with no idea of the team's history.
+On many software teams, the same arguments keep coming back. Someone opens a ticket to add SAML, and nobody remembers that the team rejected SAML six months ago and why. The answer is in a comment thread nobody can find. AI coding tools make this worse, because they build exactly what the ticket says, with no idea of the team's history.
 
 ## What it does
 
