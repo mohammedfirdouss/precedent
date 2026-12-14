@@ -32,7 +32,7 @@ Built on Atlassian Forge for Codegeist 2026, in the **Apps for Software Teams** 
 2. Create a work item such as *"Add SAML SSO for enterprise customers"* and open the **Precedent** panel. It flags the conflict with the decision to use OIDC, not SAML.
 3. Click **Ask Precedent** to get the same check in Rovo Chat.
 4. Optional, needs an admin:
-   - **Teamwork Graph sync:** admin.atlassian.com → Apps → Connected apps → Precedent → Connections → Connect.
+   - **Teamwork Graph sync:** admin.atlassian.com → Connectors → Add connector → "Precedent decisions" → name it → **Connect**.
    - **MCP for external clients:** Apps → Connected apps → Precedent → View app details → Tools → **Enable tools**. See [docs/mcp.md](docs/mcp.md).
 
 ## Develop

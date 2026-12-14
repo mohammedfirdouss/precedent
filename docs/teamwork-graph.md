@@ -47,8 +47,8 @@ When data is sent:
 ## Admin steps (for judges and installers)
 
 1. Install the app. An **org admin** must approve the install, because TWG scopes need one.
-2. Go to **admin.atlassian.com**, then **Apps**, then **Sites**, then your site, then **Connected apps**, then **Precedent**.
-3. Open the **Connections** tab, choose **Precedent decisions**, and click **Connect**. No credentials are needed.
+2. Go to **admin.atlassian.com** → **Connectors** → **All connectors** → **Add connector**, and search for **Precedent decisions**.
+3. Select it, click **Next**, give the connector and connection a name, and click **Connect**. No credentials are needed. The Connectors list then shows the number of indexed objects.
 4. Wait for the initial sync. Precedent's Settings tab shows "Teamwork Graph: connected" and the last sync time.
 5. In Rovo Search, search for a decision title, for example "Postgres for billing". The result is a `DEC-<n>` document from Precedent decisions. Its Smart Link opens the source work item.
 
