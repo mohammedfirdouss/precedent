@@ -4,9 +4,9 @@ Paste each section into the matching Devpost field. Fill in the two links once t
 
 - **Category:** Apps for Software Teams
 - **Bonus categories:** Rovo agents · Forge MCP server · Teamwork Graph (add Marketplace only if the app gets listed)
-- **Installation link:** _TODO: from developer console → Distribution → Sharing_
+- **Installation link:** _copy from developer console → precedent → Distribution → Installation link (Sharing with anyone is on)_
 - **Demo video:** _TODO: YouTube link, public, under 5 minutes_
-- **Repository:** github.com/mohammedfirdouss/precedent (make public, or share access with judges, before submitting)
+- **Repository:** https://github.com/mohammedfirdouss/precedent (public)
 
 ## Tagline
 
