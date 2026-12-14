@@ -1,0 +1,282 @@
+app:
+  id: ari:cloud:ecosystem::app/00000000-0000-0000-0000-000000000000
+  runtime:
+    name: nodejs24.x
+    memoryMB: 512
+    architecture: arm64
+  rovo:
+    tag: precdnt
+    description: Decision memory for Jira teams - check precedent before you build
+    keywords:
+      - decisions
+      - precedent
+      - adr
+
+modules:
+  jira:issuePanel:
+    - key: precedent-issue-panel
+      resource: issue-panel
+      resolver:
+        function: resolver
+      render: native
+      title: Precedent
+      icon: resource:icons;precedent.svg
+
+  jira:globalPage:
+    - key: precedent-decision-log
+      resource: decision-log
+      resolver:
+        function: resolver
+      render: native
+      title: Decision Log
+      icon: resource:icons;precedent.svg
+
+  rovo:agent:
+    - key: precedent-agent
+      name: Precedent
+      description: Checks what your team already decided before you build. Finds related decisions, conflicts, and who to loop in.
+      icon: resource:icons;precedent.svg
+      prompt: resource:prompts;agent.md
+      conversationStarters:
+        - Has anything been decided about this work item?
+        - Check this issue for precedent and conflicts
+        - What did we decide about authentication?
+        - Who should I loop in on this?
+        - Record a decision from this conversation
+      actions:
+        - check-precedent
+        - search-decisions
+        - get-decision
+        - who-knows
+        - list-suggestions
+        - record-decision
+      skills:
+        - precedent-check
+
+  rovo:skill:
+    - key: precedent-check
+      source:
+        dir: skills/precedent-check
+      dependencies:
+        tools:
+          - check-precedent
+          - search-decisions
+          - get-decision
+          - who-knows
+
+  rovo:mcp:
+    - key: precedent-mcp
+      name: Precedent MCP
+      tools:
+        - check-precedent
+        - search-decisions
+        - get-decision
+        - who-knows
+        - record-decision
+
+  action:
+    - key: check-precedent
+      name: Check precedent
+      function: action-check-precedent
+      actionVerb: GET
+      description: |
+        Check a Jira work item against the team's decision log. Returns related past decisions,
+        conflicts with earlier decisions (including rejected approaches), people to loop in,
+        related work and goals from the Teamwork Graph, and a verdict (CLEAR, CHECK, CONFLICT).
+        Use this before starting, estimating, or reviewing any work item.
+      inputs:
+        issueKey:
+          title: Work item key
+          type: string
+          required: false
+          description: The Jira work item key, e.g. ENG-42. Omit to use the work item currently in view.
+    - key: search-decisions
+      name: Search decisions
+      function: action-search-decisions
+      actionVerb: GET
+      description: |
+        Search the team's decision log by topic or keywords. Returns ranked decisions with status
+        (DECIDED, REJECTED, SUPERSEDED, PROPOSED), rationale, owner, date, and source link.
+      inputs:
+        query:
+          title: Query
+          type: string
+          required: true
+          description: Topic or keywords, e.g. "database choice" or "SAML SSO".
+        status:
+          title: Status filter
+          type: string
+          required: false
+          description: Optional. One of DECIDED, REJECTED, SUPERSEDED, PROPOSED.
+    - key: get-decision
+      name: Get decision
+      function: action-get-decision
+      actionVerb: GET
+      description: Get the full record of one decision by its id (e.g. 7 or DEC-7), including rationale and source.
+      inputs:
+        decisionId:
+          title: Decision id
+          type: string
+          required: true
+          description: The decision id, e.g. "7" or "DEC-7".
+    - key: who-knows
+      name: Who knows
+      function: action-who-knows
+      actionVerb: GET
+      description: |
+        Find the people to loop in on a topic or work item: owners of related decisions and people
+        connected through the Teamwork Graph (related work, teams).
+      inputs:
+        topic:
+          title: Topic or work item key
+          type: string
+          required: true
+          description: A topic like "billing retries" or a work item key like ENG-42.
+    - key: list-suggestions
+      name: List suggested decisions
+      function: action-list-suggestions
+      actionVerb: GET
+      description: List decisions Precedent detected in recent Jira comments that are waiting to be confirmed into the decision log.
+      inputs:
+        limit:
+          title: Limit
+          type: integer
+          required: false
+          description: Maximum number of suggestions to return (default 10).
+    - key: record-decision
+      name: Record decision
+      function: action-record-decision
+      actionVerb: CREATE
+      description: |
+        Record a new decision in the team's decision log. Only call this when the user explicitly
+        asks to record or log a decision, and confirm the title and statement with them first.
+      inputs:
+        title:
+          title: Title
+          type: string
+          required: true
+          description: Short title, e.g. "Use Postgres for the billing service".
+        statement:
+          title: Decision
+          type: string
+          required: true
+          description: What was decided, in one or two sentences.
+        rationale:
+          title: Rationale
+          type: string
+          required: false
+          description: Why it was decided, including alternatives considered.
+        status:
+          title: Status
+          type: string
+          required: false
+          description: DECIDED (default), REJECTED (an approach decided against), or PROPOSED.
+        tags:
+          title: Tags
+          type: string
+          required: false
+          description: Comma-separated tags, e.g. "database,billing".
+        issueKey:
+          title: Source work item
+          type: string
+          required: false
+          description: The work item this decision came from, if any.
+
+  graph:connector:
+    - key: precedent-decisions-connector
+      name: Precedent decisions
+      capabilities:
+        replicatesPermissions: false
+        syncFidelity: upsert
+        supportsIncrementalSync: false
+      icons:
+        light: resource:icons;precedent.svg
+        dark: resource:icons;precedent.svg
+      objectTypes:
+        - atlassian:document
+      datasource:
+        formConfiguration:
+          form:
+            - key: connectionDetails
+              type: header
+              title: Precedent decision log
+              description: Sync this site's Precedent decisions into the Teamwork Graph so Rovo Search, Rovo Chat and Smart Links can find them.
+              properties:
+                - key: label
+                  label: Connection label
+                  type: string
+                  isRequired: false
+          validateConnection:
+            function: graph-validate-connection
+          instructions:
+            - 1. Click Connect. No credentials are needed; decisions are already stored in your site.
+        onConnectionChange:
+          function: graph-on-connection-change
+
+  trigger:
+    - key: harvest-on-comment
+      function: trigger-issue-commented
+      events:
+        - avi:jira:commented:issue
+
+  scheduledTrigger:
+    - key: hourly-maintenance
+      function: trigger-scheduled
+      interval: hour
+
+  sql:
+    - key: main
+      engine: mysql
+
+  function:
+    - key: resolver
+      handler: index.resolverHandler
+    - key: action-check-precedent
+      handler: index.checkPrecedentAction
+    - key: action-search-decisions
+      handler: index.searchDecisionsAction
+    - key: action-get-decision
+      handler: index.getDecisionAction
+    - key: action-who-knows
+      handler: index.whoKnowsAction
+    - key: action-list-suggestions
+      handler: index.listSuggestionsAction
+    - key: action-record-decision
+      handler: index.recordDecisionAction
+    - key: graph-validate-connection
+      handler: index.validateConnection
+    - key: graph-on-connection-change
+      handler: index.onConnectionChange
+    - key: trigger-issue-commented
+      handler: index.onIssueCommented
+    - key: trigger-scheduled
+      handler: index.onScheduled
+
+resources:
+  - key: issue-panel
+    path: src/frontend/issue-panel.tsx
+  - key: decision-log
+    path: src/frontend/decision-log.tsx
+  - key: icons
+    path: static/icons
+  - key: prompts
+    path: prompts
+
+permissions:
+  scopes:
+    - storage:app
+    - read:jira-work
+    - write:jira-work
+    - read:jira-user
+    - read:graph:user:atlassian
+    - read:graph:team:atlassian
+    - read:graph:issue:jira
+    - read:graph:issue-comment:jira
+    - read:graph:project:jira
+    - read:graph:goal:atlassian
+    - read:graph:project:atlassian
+    - read:graph:page:confluence
+    - read:graph:pull-request:external
+    - write:object:jira
+    - read:object:jira
+    - delete:object:jira
