@@ -81,10 +81,9 @@ modules:
       function: action-check-precedent
       actionVerb: GET
       description: |
-        Check a Jira work item against the team's decision log. Returns related past decisions,
-        conflicts with earlier decisions (including rejected approaches), people to loop in,
-        related work and goals from the Teamwork Graph, and a verdict (CLEAR, CHECK, CONFLICT).
-        Use this before starting, estimating, or reviewing any work item.
+        Check a Jira work item against the team's decision log: related past decisions, conflicts
+        (incl. rejected approaches), people to loop in, related work and goals, and a verdict.
+        Use before starting, estimating or reviewing work.
       inputs:
         issueKey:
           title: Work item key
@@ -213,12 +212,12 @@ modules:
                   type: string
                   isRequired: false
           validateConnection:
-            function: graph-validate-connection
+            function: graph-validate
           instructions:
             - 1. Click Connect. No credentials are needed; decisions are already
               stored in your site.
         onConnectionChange:
-          function: graph-on-connection-change
+          function: graph-conn-change
 
   trigger:
     - key: harvest-on-comment
@@ -250,9 +249,9 @@ modules:
       handler: index.listSuggestionsAction
     - key: action-record-decision
       handler: index.recordDecisionAction
-    - key: graph-validate-connection
+    - key: graph-validate
       handler: index.validateConnection
-    - key: graph-on-connection-change
+    - key: graph-conn-change
       handler: index.onConnectionChange
     - key: trigger-issue-commented
       handler: index.onIssueCommented
