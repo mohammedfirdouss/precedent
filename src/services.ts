@@ -1,8 +1,9 @@
 // Service API: the one surface resolvers, actions and triggers call. See docs/design.md.
 import { kvs } from '@forge/kvs';
 import { buildBrief, mergePeople, ownersAsPeople } from './core/brief';
-import { extractDecision } from './core/extract';
+import { extractDecision, titleFrom } from './core/extract';
 import { rankDecisions } from './core/rank';
+import { isDemo, realSourceKey } from './core/source';
 import { allTags, countByStatus, findDecisionIdByTitle, getDecisionById, insertDecision, loadLedger, pageDecisions, perMonth, setStatus, STATUSES } from './db/decisions';
 import { checkTotals, recordCheck, type Via } from './db/checks';
 import { runMigrations as runAll } from './db/migrate';
@@ -51,13 +52,15 @@ export async function checkPrecedent(issueKey: string, via: Via, accountId: stri
   const gaps = issue.relatedWork.filter((w) => !seen.has(w.key) && seen.add(w.key));
   const canSee = gaps.length ? await browsableKeys(accountId, gaps.map((w) => w.key)) : new Set<string>();
   const fromJira = gaps.filter((w) => canSee.has(w.key));
-  const ranked = rankDecisions(ledger, {
+  const all = rankDecisions(ledger, {
     key: issue.key,
     text: `${issue.summary}\n${issue.summary}\n${issue.description}`,
     labels: issue.labels,
     components: issue.components,
     linkedKeys: issue.linkedKeys,
-  }, { limit: 12 });
+  });
+  // A conflict can score low, so the cut-off never drops one.
+  const ranked = all.filter((r, i) => i < 12 || r.conflict);
   const names = await namesFor([...ranked.map((r) => r.decision.ownerAccountId), ...graph.people.map((p) => p.accountId)]);
   const brief = buildBrief({
     issueKey: issue.key,
@@ -109,7 +112,7 @@ export async function whoKnows(topicOrIssueKey: string, accountId: string | unde
     return brief.people;
   }
   const ranked = (await searchDecisions(t, { limit: 8 })).filter((r) => r.score > 0);
-  const sourceKeys = [...new Set(ranked.map((r) => r.decision.sourceKey).filter((k): k is string => !!k))];
+  const sourceKeys = [...new Set(ranked.map((r) => realSourceKey(r.decision)).filter((k): k is string => !!k))];
   const graphPeople = await getPeopleForIssues([...(await browsableKeys(accountId, sourceKeys))]);
   const names = await namesFor([...ranked.map((r) => r.decision.ownerAccountId), ...graphPeople.map((p) => p.accountId)]);
   return withNames(mergePeople(ownersAsPeople(ranked, names), graphPeople), names).slice(0, 10);
@@ -124,8 +127,6 @@ export async function listDecisions(opts: { q?: string; status?: DecisionStatus;
   }
   return pageDecisions({ status: opts.status, tag: opts.tag, offset, limit });
 }
-
-const isDemo = (s: Suggestion) => !!s.commentId?.startsWith('demo-');
 
 /** Suggestions quote Jira comments, so only those on work items the user may browse are returned. */
 async function visibleSuggestions(state: 'NEW' | undefined, accountId: string | undefined): Promise<Suggestion[]> {
@@ -144,22 +145,10 @@ async function visibleSuggestion(id: number, accountId: string | undefined): Pro
   return s;
 }
 
-/** Turn a suggestion's excerpt into a short decision title. */
-export function titleFrom(excerpt: string): string {
-  const core = excerpt
-    .replace(/^\s*(?:\*\*)?(?:final )?decision(?:\*\*)?\s*[:\-]\s*/i, '')
-    .replace(/^.*?\b(?:we(?:'ve| have)? (?:\w+ )?(?:decided|agreed)(?: to| that| on)?|agreed to|going forward,? we|decided against|let'?s standardi[sz]e on)\s+/i, '')
-    .split(/(?:,|\.|;|\bbecause\b|\bsince\b)/i)[0]
-    .trim();
-  const t = core || excerpt.trim();
-  const cap = t.charAt(0).toUpperCase() + t.slice(1);
-  return cap.length > 90 ? `${cap.slice(0, 87).trimEnd()}...` : cap;
-}
-
 export async function acceptSuggestion(id: number, edits: Partial<DecisionInput>, actor: string): Promise<Decision> {
   const s = await visibleSuggestion(id, actor);
   if (s.state !== 'NEW') throw new Error(`Suggestion ${id} is already ${s.state.toLowerCase()}`);
-  const url = edits.sourceUrl ? null : await issueUrl(s.issueKey).catch(() => null);
+  const url = isDemo(s) ? null : await issueUrl(s.issueKey);
   const d = await recordDecision({
     title: edits.title?.trim() || titleFrom(s.excerpt),
     statement: edits.statement?.trim() || s.excerpt,
@@ -167,9 +156,9 @@ export async function acceptSuggestion(id: number, edits: Partial<DecisionInput>
     status: edits.status ?? (s.detectedStatus === 'PROPOSED' ? 'DECIDED' : s.detectedStatus),
     tags: edits.tags ?? [],
     ownerAccountId: edits.ownerAccountId || actor,
-    sourceType: edits.sourceType || 'JIRA_COMMENT',
-    sourceKey: edits.sourceKey || s.issueKey,
-    sourceUrl: edits.sourceUrl || (url ? `${url}${s.commentId && !s.commentId.startsWith('demo-') ? `?focusedCommentId=${s.commentId}` : ''}` : null),
+    sourceType: 'JIRA_COMMENT',
+    sourceKey: isDemo(s) ? null : s.issueKey,
+    sourceUrl: url && (s.commentId ? `${url}?focusedCommentId=${s.commentId}` : url),
   }, actor);
   await setSuggestionState(id, 'ACCEPTED');
   return d;
@@ -201,9 +190,11 @@ export async function backfill(accountId: string | undefined, maxIssues = 50): P
   const keys = await searchIssueKeys(DEFAULT_JQL, Math.min(50, Math.max(1, maxIssues)));
   const visible = await browsableKeys(accountId, keys);
   let suggestions = 0;
-  for (const k of keys) {
-    const added = await harvestIssue(k).catch(() => 0);
-    if (visible.has(k)) suggestions += added;
+  // Five at a time, so a full scan fits in Forge's time limit.
+  for (let i = 0; i < keys.length; i += 5) {
+    const batch = keys.slice(i, i + 5);
+    const added = await Promise.all(batch.map((k) => harvestIssue(k).catch(() => 0)));
+    batch.forEach((k, j) => { if (visible.has(k)) suggestions += added[j]; });
   }
   return { scanned: visible.size, suggestions };
 }

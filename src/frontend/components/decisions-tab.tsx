@@ -103,7 +103,7 @@ export const DecisionsTab = ({ tags, siteUrl, version, onChanged }: {
           return (
             <Stack space="space.100">
               <Text size="small" color="color.text.subtle">
-                {total > items.length ? `Showing the ${items.length} best matches of ${total} decisions.` : `${total} decision${total === 1 ? '' : 's'}`}
+                {total > items.length ? `Showing ${items.length} of ${total} decisions. Search or filter to narrow the list.` : `${total} decision${total === 1 ? '' : 's'}`}
               </Text>
               <DynamicTable
                 caption="Decisions"
@@ -118,11 +118,10 @@ export const DecisionsTab = ({ tags, siteUrl, version, onChanged }: {
           );
         }}
       </AsyncView>
-      {openId !== null && list.state === 'ready' && (
+      {openId !== null && (
         <DecisionModal
           id={openId}
           siteUrl={siteUrl}
-          others={list.data.items.filter((d) => d.id !== openId)}
           onClose={() => setOpenId(null)}
           onSaved={() => { setOpenId(null); onChanged(); }}
         />

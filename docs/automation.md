@@ -1,4 +1,4 @@
-# "Assign to Precedent": Jira automation recipe
+# Automatic comment: Jira automation recipe
 
 This rule posts a Precedent context brief as a comment when work starts on a work item. The brief lists conflicting decisions, related decisions, who to loop in, and related work. The developer sees what the team already decided before writing code.
 
@@ -18,15 +18,15 @@ Go to **Project settings → Automation → Create rule** (or **Studio → Autom
 
 | When you want the brief | Trigger | Settings |
 |---|---|---|
+| When work starts (used in the demo) | **Work item transitioned** | To status: `In Progress` |
 | On assignment | **Work item assigned** | none |
 | On request, by label | **Work item field value changed** | Fields to monitor: `Labels`. Then add the condition below |
-| When work starts | **Work item transitioned** | To status: `In Progress` |
 
 For the label trigger, add a condition so the rule only fires when the label is present:
 
 - **Condition: Work item fields condition**. Field `Labels`, condition `contains any of`, value `precedent-check`.
 
-You can add several triggers' worth of rules, or keep one. One brief per work item is usually enough, so the label trigger is the least noisy option.
+One rule is usually enough. The label trigger is the least noisy, because it only runs when someone asks.
 
 ### 2. Action: Use Rovo agent (shown as **Use agent** in newer Jira)
 
@@ -40,7 +40,7 @@ You can add several triggers' worth of rules, or keep one. One brief per work it
   Call check-precedent with issueKey {{issue.key}}.
   Reply with only the context brief, formatted as a Jira comment:
   start with "Precedent check: <VERDICT>", then conflicts, related decisions
-  (cite DEC-<id> with links), who to loop in, related work, and one next step.
+  (cite DEC-<id>, linked only if the result has a link), who to loop in, related work, and one next step.
   Keep it under 200 words. Do not ask questions.
   ```
 
@@ -64,7 +64,7 @@ For the label trigger, add **Edit work item fields**, `Labels`, remove `preceden
 
 ### 5. Name and turn on
 
-Name the rule **Assign to Precedent**, set the actor to **Automation for Jira**, and turn it on.
+Name the rule **Precedent check**, set the actor to **Automation for Jira**, and turn it on.
 
 ## Test it
 
@@ -73,7 +73,7 @@ Name the rule **Assign to Precedent**, set the actor to **Automation for Jira**,
 3. Within about 30 seconds a comment appears that starts with `Precedent check: CONFLICT` and cites the conflicting DEC-<id>.
 4. Open **Rule details → Audit log** if no comment appears. A failed **Use Rovo agent** step usually means Rovo is not connected to automation or the agent is not enabled.
 
-Each automated check counts towards the "re-litigation saves" stat in the Decision Log when it flags a conflict.
+Each automated check counts towards "Conflicts caught early" on the Decision Log's Insights tab when it flags a conflict.
 
 ## Limits
 

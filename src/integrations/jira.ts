@@ -13,7 +13,6 @@ export interface IssueInfo {
   linkedKeys: string[];
   /** Parent, subtasks and links, as far as the user can see them. */
   relatedWork: RelatedWork[];
-  url: string | null;
 }
 
 export interface CommentInfo {
@@ -65,14 +64,12 @@ async function getJson<T>(res: { ok: boolean; status: number; json: () => Promis
   return (await res.json()) as T;
 }
 
-let siteBase: string | null | undefined;
+// Not cached: Forge can reuse one process for several sites, so module-level values could leak between them.
 async function baseUrl(): Promise<string | null> {
-  if (siteBase !== undefined) return siteBase;
   try {
     const r = await api.asApp().requestJira(route`/rest/api/3/serverInfo`);
-    siteBase = r.ok ? ((await r.json()) as { baseUrl?: string }).baseUrl ?? null : null;
-  } catch { siteBase = null; }
-  return siteBase;
+    return r.ok ? ((await r.json()) as { baseUrl?: string }).baseUrl ?? null : null;
+  } catch { return null; }
 }
 
 export async function issueUrl(key: string): Promise<string | null> {
@@ -102,14 +99,16 @@ export function relatedFromFields(f: any, base: string | null): RelatedWork[] {
 
 /** Reads the issue as the invoking user, so Jira answers 404 for hidden and missing issues alike. */
 export async function getIssue(issueKey: string): Promise<IssueInfo> {
-  const res = await api.asUser().requestJira(route`/rest/api/3/issue/${issueKey}?fields=summary,description,labels,components,issuelinks,parent,subtasks`);
+  const [res, base] = await Promise.all([
+    api.asUser().requestJira(route`/rest/api/3/issue/${issueKey}?fields=summary,description,labels,components,issuelinks,parent,subtasks`),
+    baseUrl(),
+  ]);
   if (res.status === 404) throw issueNotFound(issueKey);
   const j = await getJson<{ id: string; key: string; fields: any }>(res, `issue ${issueKey}`);
   const f = j.fields ?? {};
   const linkedKeys: string[] = list(f.issuelinks)
     .map((l: any) => l?.outwardIssue?.key ?? l?.inwardIssue?.key)
     .filter((k: unknown): k is string => typeof k === 'string');
-  const base = await baseUrl();
   return {
     id: String(j.id),
     key: j.key,
@@ -119,7 +118,6 @@ export async function getIssue(issueKey: string): Promise<IssueInfo> {
     components: Array.isArray(f.components) ? f.components.map((c: any) => String(c?.name ?? '')).filter(Boolean) : [],
     linkedKeys,
     relatedWork: relatedFromFields(f, base),
-    url: base ? `${base}/browse/${j.key}` : null,
   };
 }
 
@@ -207,18 +205,12 @@ export async function searchIssueKeys(jql: string, max = 50): Promise<string[]> 
   return keys.slice(0, max);
 }
 
-const nameCache = new Map<string, string | null>();
-
-/** Display name for an accountId, cached per invocation. Never throws. */
-export async function getDisplayName(accountId: string): Promise<string | null> {
-  if (nameCache.has(accountId)) return nameCache.get(accountId) ?? null;
-  let name: string | null = null;
+/** Display name for an accountId. Never throws. */
+async function getDisplayName(accountId: string): Promise<string | null> {
   try {
     const res = await api.asApp().requestJira(route`/rest/api/3/user?accountId=${accountId}`);
-    if (res.ok) name = ((await res.json()) as { displayName?: string }).displayName ?? null;
-  } catch { name = null; }
-  nameCache.set(accountId, name);
-  return name;
+    return res.ok ? ((await res.json()) as { displayName?: string }).displayName ?? null : null;
+  } catch { return null; }
 }
 
 export async function getDisplayNames(ids: (string | null | undefined)[]): Promise<Record<string, string>> {

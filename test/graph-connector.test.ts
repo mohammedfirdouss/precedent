@@ -36,7 +36,7 @@ vi.mock('../src/services', () => ({ listDecisions, getSettings, harvestIssue, ru
 import {
   chunk, decisionLogUrl, getConnectionStatus, onConnectionChange, resyncDecisions, syncDecision, syncDecisions, toDocument, toIso,
 } from '../src/integrations/graph-connector';
-import { commentText, mightHoldDecision, onIssueCommented, onScheduled } from '../src/triggers';
+import { mightHoldDecision, onIssueCommented, onScheduled } from '../src/triggers';
 
 const dec = (id: number, over: Partial<Decision> = {}): Decision => ({
   id, title: `Decision ${id}`, statement: 'Use Postgres for billing', rationale: 'Team knows it',
@@ -68,7 +68,7 @@ describe('toDocument', () => {
     expect(doc).toMatchObject({
       schemaVersion: '1.0',
       id: 'precedent-dec-7',
-      updateSequenceNumber: Date.parse('2026-03-02T10:00:00.000Z'),
+      updateSequenceNumber: Date.parse('2026-03-02T10:00:00.000Z') + 2,
       displayName: 'DEC-7: Decision 7',
       url: 'https://acme.atlassian.net/browse/ENG-12',
       createdAt: '2026-03-01T09:00:00.000Z',
@@ -91,6 +91,13 @@ describe('toDocument', () => {
     expect(manual.associations).toBeUndefined();
     expect(manual['atlassian:document'].labels).toBeUndefined();
     expect(manual['atlassian:document'].content.text).toContain('superseded by DEC-9');
+  });
+
+  it('never points a sample decision at its made-up work item', () => {
+    const doc = toDocument(dec(4, { sourceType: 'DEMO' }), links);
+    expect(doc.url).toBe(links.decisionLogUrl);
+    expect(doc.associations).toBeUndefined();
+    expect(doc['atlassian:document'].content.text).not.toContain('ENG-12');
   });
 
   it('bumps the sequence number when the decision changes', () => {
@@ -159,31 +166,28 @@ describe('connection lifecycle', () => {
 
   it('resyncs only decisions changed since the watermark, and holds it on failure', async () => {
     secrets.set('twg:connectionId', 'conn-1');
-    store.set('twg:lastSync', '2026-03-02T12:00:00.000Z');
+    store.set('twg:lastSync:v2', '2026-03-02T12:00:00.000Z');
     listDecisions.mockResolvedValue({ items: [dec(1), dec(2, { updatedAt: '2026-03-05 08:00:00' })], total: 2 });
     setObjects.mockResolvedValueOnce({ success: false, error: 'down' });
     expect(await resyncDecisions()).toBe(0);
     expect(setObjects.mock.calls[0][0].objects.map((o: { id: string }) => o.id)).toEqual(['precedent-dec-2']);
-    expect(store.get('twg:lastSync')).toBe('2026-03-02T12:00:00.000Z');
+    expect(store.get('twg:lastSync:v2')).toBe('2026-03-02T12:00:00.000Z');
 
     expect(await resyncDecisions()).toBe(1);
-    expect(store.get('twg:lastSync')).not.toBe('2026-03-02T12:00:00.000Z');
+    expect(store.get('twg:lastSync:v2')).not.toBe('2026-03-02T12:00:00.000Z');
   });
 });
 
 describe('triggers', () => {
-  const adf = { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'We decided' }, { type: 'text', text: 'to use Postgres' }] }] };
+  const adf = { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'We decided ' }, { type: 'text', text: 'to use Postgres' }] }] };
 
-  it('reads comment text from strings and ADF', () => {
-    expect(commentText(adf)).toBe('We decided to use Postgres');
-    expect(commentText('plain')).toBe('plain');
-    expect(commentText(42)).toBe('');
-  });
-
-  it('skips comments with no decision cue, but not ones it cannot read', () => {
+  it('skips comments without a decision, but not ones it cannot read', () => {
     expect(mightHoldDecision('Can you attach the logs?')).toBe(false);
-    expect(mightHoldDecision("Let's go with Kafka")).toBe(true);
+    expect(mightHoldDecision(adf)).toBe(true);
+    for (const s of ['The team ruled out Kafka because of cost.', 'We settled on Redis.', 'We picked Redis over Memcached.']) expect(mightHoldDecision(s)).toBe(true);
     expect(mightHoldDecision(undefined)).toBe(true);
+    const mention = { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'mention', attrs: { text: '@Maria Poll' } }, { type: 'text', text: ' we will go with Redis.' }] }] };
+    expect(mightHoldDecision(mention)).toBe(true);
   });
 
   it('harvests the commented issue when enabled', async () => {

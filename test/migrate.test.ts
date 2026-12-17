@@ -11,6 +11,9 @@ vi.mock('@forge/sql', () => {
   return { migrationRunner, sql: { prepare: () => ({ execute }) } };
 });
 
+const site = vi.hoisted(() => ({ ari: 'site-a' }));
+vi.mock('@forge/api', () => ({ getAppContext: () => ({ installationAri: site.ari }) }));
+
 const { ensureSchema, runMigrations } = await import('../src/db/migrate');
 const all = () => h.enqueued.map((m) => m.name);
 
@@ -56,5 +59,8 @@ describe('schema setup', () => {
     await ensureSchema();
     await ensureSchema();
     expect(h.run).toHaveBeenCalledTimes(1);
+    site.ari = 'site-b';
+    await ensureSchema();
+    expect(h.run).toHaveBeenCalledTimes(2);
   });
 });

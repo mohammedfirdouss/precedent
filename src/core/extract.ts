@@ -92,3 +92,15 @@ export function extractDecision(input: unknown): Extraction {
   confidence = Math.min(0.98, Math.round(confidence * 100) / 100);
   return { isDecision: confidence >= 0.6, status: best.rule.status, confidence, excerpt: clip(withWhy) };
 }
+
+/** Turn a suggestion's excerpt into a short decision title. */
+export function titleFrom(excerpt: string): string {
+  const core = excerpt
+    .replace(/^\s*(?:\*\*)?(?:final )?decision(?:\*\*)?\s*[:\-]\s*/i, '')
+    .replace(/^.*?\b(?:we(?:'ve| have)? (?:\w+ )?(?:decided|agreed)(?: to| that| on)?|agreed to|going forward,? we|decided against|let'?s standardi[sz]e on)\s+/i, '')
+    .split(/(?:,|\.|;|\bbecause\b|\bsince\b)/i)[0]
+    .trim();
+  const t = core || excerpt.trim();
+  const cap = t.charAt(0).toUpperCase() + t.slice(1);
+  return cap.length > 90 ? `${cap.slice(0, 87).trimEnd()}...` : cap;
+}

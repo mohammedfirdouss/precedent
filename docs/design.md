@@ -7,7 +7,6 @@
 - Agents: `rovo:agent`, reusable `action`s and a `rovo:skill`
 - MCP: `rovo:mcp`
 - Teamwork Graph: reads the TWG API and writes through a `graph:connector`
-- Marketplace: a second app ID, done at the end
 
 ## Problem
 - Teams re-argue settled decisions and duplicate work that was already rejected.
@@ -24,7 +23,7 @@
    - **Ask Precedent.** A button that opens the Rovo agent with this issue as context (`rovo.open`).
 2. **Jira global page "Decision Log"**:
    - A searchable, filterable table of every decision.
-   - Stats: decisions by status, top tags, monthly bar chart, and "re-litigation saves" (conflicts flagged).
+   - Stats: decisions by status, top tags, monthly bar chart, and "Conflicts caught early".
    - An **Inbox** tab of *suggested decisions*, harvested automatically from Jira comments. Each one can be accepted or dismissed.
    - A **Settings** tab with harvest on/off, a backfill button and Teamwork Graph sync status.
 3. **Rovo agent "Precedent"** (chat, AI toolbar and automation). It works through these actions:
@@ -33,13 +32,13 @@
    - `record-decision` (CREATE)
 4. **Rovo skill `precedent-check`** (SKILL.md). Any agent can run the "check before you build" procedure with it.
 5. **Rovo MCP server "Precedent MCP"**. It exposes the same actions as tools, so Claude Code, Cursor and Rovo Studio can check precedent from the IDE.
-6. **"Assign to Precedent"**. A documented Jira automation rule:
-   - The trigger is an issue being assigned to, or labelled `precedent-check`.
+6. **Automatic comment**. A documented Jira automation rule:
+   - The trigger is a work item moving to In Progress. Assignment or a label also work.
    - The rule invokes the Precedent agent and the agent calls `check-precedent`.
    - The rule then adds the reply as a comment, which is the context brief.
    - Automation agents may only call GET actions, which is why `check-precedent` is GET.
 7. **Teamwork Graph**:
-   - **Read:** uses curated queries `jiraWorkItemHierarchy`, `jiraWorkItemGoals`, `atlassianUserInTeams`, `atlassianUserWorkItems` and `jiraWorkItemComments` for related work, goals and people.
+   - **Read:** uses curated queries `jiraWorkItemHierarchy`, `jiraWorkItemGoals` and `atlassianUserInTeams` for related work, goals and people.
    - **Write:** a `graph:connector` "Precedent decisions" ingests each decision as `atlassian:document`, associated with its issue keys. Decisions then show up in Rovo Search, Rovo Chat and Smart Links.
 
 ## Data model (Forge SQL, MySQL)
@@ -52,7 +51,7 @@ CREATE TABLE IF NOT EXISTS decisions (
   status VARCHAR(16) NOT NULL,      -- DECIDED | REJECTED | SUPERSEDED | PROPOSED
   tags VARCHAR(512) DEFAULT '',     -- comma-separated, lowercase
   owner_account_id VARCHAR(128),
-  source_type VARCHAR(16),          -- JIRA_ISSUE | JIRA_COMMENT | MANUAL | AGENT
+  source_type VARCHAR(16),          -- JIRA_ISSUE | JIRA_COMMENT | MANUAL | AGENT | DEMO
   source_key VARCHAR(64),           -- issue key e.g. ENG-12
   source_url VARCHAR(1024),
   superseded_by INT NULL,
@@ -83,50 +82,21 @@ CREATE TABLE IF NOT EXISTS checks (            -- audit: precedent checks + conf
 ```
 Migrations: `runMigrations()` runs when the app is installed and every hour, and `ensureSchema()` runs it lazily on first use. It first checks whether setup is already done, because Forge allows only 25 schema changes a minute per site. There is one runner, in `src/db/migrate.ts`.
 
-## Code layout and ownership
-TypeScript, `nodejs24.x`, arm64. Tests use vitest on the pure modules.
+## Code layout
+TypeScript, `nodejs24.x`, arm64. Tests use vitest.
 
-| Path | Owner unit | Notes |
-|---|---|---|
-| `manifest.yml`, `package.json`, `tsconfig.json`, `src/index.ts` | lead (me) | Only the lead edits these. Units report needed changes |
-| `src/core/*.ts` (pure) | A core | `text.ts` tokenize and stem; `rank.ts` BM25 plus tag, status and recency boosts; `extract.ts` decision-language detector; `brief.ts` builds a PrecedentBrief |
-| `src/db/*.ts` | A core | `migrate.ts`, `decisions.ts`, `suggestions.ts`, `checks.ts` |
-| `src/services.ts` | A core | The single service API that resolvers, actions and triggers call (signatures below) |
-| `src/resolvers.ts` | A core | UI Kit resolver definitions (contract below) |
-| `src/integrations/jira.ts` | A core | Issue fetch, comments, JQL search and user lookup, via `@forge/api` |
-| `src/integrations/twg.ts` | D graph | Curated TWG queries returning typed related work, goals and people; fails soft to empty |
-| `src/integrations/graph-connector.ts` | D graph | `validateConnection`, `onConnectionChange`, `syncDecision(s)` via `@forge/teamwork-graph` |
-| `src/triggers.ts` | D graph | `onIssueCommented` (harvest), `scheduledHarvest`, `runMigrations` |
-| `src/actions.ts` | C rovo | Every Rovo/MCP action handler `(payload, context)` that calls services |
-| `prompts/agent.md`, `skills/precedent-check/SKILL.md`, `docs/automation.md`, `docs/mcp.md` | C rovo | |
-| `src/frontend/issue-panel.tsx`, `src/frontend/decision-log.tsx`, `src/frontend/components/*` | B ui | UI Kit (`@forge/react`). Calls resolvers through `invoke` |
-| `test/*.test.ts` | each unit for its own modules | |
-
-## Shared types (`src/types.ts`, owned by A; others import it)
-```ts
-export type DecisionStatus = 'DECIDED' | 'REJECTED' | 'SUPERSEDED' | 'PROPOSED';
-export interface Decision { id: number; title: string; statement: string; rationale: string;
-  status: DecisionStatus; tags: string[]; ownerAccountId: string | null; sourceType: string;
-  sourceKey: string | null; sourceUrl: string | null; supersededBy: number | null;
-  createdBy: string | null; createdAt: string; updatedAt: string; }
-export interface DecisionInput { title: string; statement: string; rationale?: string;
-  status?: DecisionStatus; tags?: string[]; ownerAccountId?: string | null;
-  sourceType?: string; sourceKey?: string | null; sourceUrl?: string | null; }
-export interface RankedDecision { decision: Decision; score: number; matchedTerms: string[];
-  conflict: boolean; reason: string; }
-export interface Person { accountId: string; displayName?: string; why: string; }
-export interface RelatedWork { key: string; title: string; relation: string; url?: string; }
-export interface Goal { id: string; name: string; url?: string; }
-export interface PrecedentBrief { issueKey: string; summary: string; matches: RankedDecision[];
-  conflicts: RankedDecision[]; people: Person[]; relatedWork: RelatedWork[]; goals: Goal[];
-  verdict: 'CLEAR' | 'CHECK' | 'CONFLICT'; markdown: string; }
-export interface Suggestion { id: number; issueKey: string; commentId: string | null;
-  authorAccountId: string | null; excerpt: string; detectedStatus: DecisionStatus;
-  confidence: number; state: 'NEW' | 'ACCEPTED' | 'DISMISSED'; createdAt: string; }
-export interface Stats { total: number; byStatus: Record<DecisionStatus, number>;
-  topTags: { tag: string; count: number }[]; perMonth: { month: string; count: number }[];
-  checks: number; conflictsFlagged: number; openSuggestions: number; }
-```
+| Path | What it holds |
+|---|---|
+| `src/core/` | Pure logic: `text.ts` tokenize and stem; `rank.ts` BM25, boosts and conflict rules; `extract.ts` decision-language detector; `brief.ts` builds a PrecedentBrief; `source.ts` keeps sample data apart from real work items |
+| `src/db/` | Forge SQL: `migrate.ts`, `decisions.ts`, `suggestions.ts`, `checks.ts` |
+| `src/services.ts` | The single service API that resolvers, actions and triggers call |
+| `src/resolvers.ts` | UI Kit resolvers |
+| `src/actions.ts` | Rovo and MCP action handlers |
+| `src/triggers.ts` | `onInstalled`, `onIssueCommented` (harvest), `onScheduled` |
+| `src/integrations/` | `jira.ts` Jira REST and permissions; `twg.ts` Teamwork Graph reads; `graph-connector.ts` Teamwork Graph writes |
+| `src/frontend/` | UI Kit (`@forge/react`) issue panel and Decision Log page |
+| `src/types.ts` | Shared types |
+| `prompts/`, `skills/`, `agent-skills/` | Rovo agent prompt, Rovo skill, and the skill for outside AI tools |
 
 ## Service API (`src/services.ts`)
 ```ts
@@ -163,7 +133,6 @@ seedDemo(): Promise<{ decisions: number; suggestions: number }>  // realistic de
 | `backfill` | `{}` | `{ scanned, suggestions }` |
 | `getSettings` / `setSettings` | `{}` / `{ harvestEnabled }` | settings |
 | `seedDemo` | `{}` | counts |
-| `whoKnows` | `{ topic }` | `Person[]` |
 
 ## Ranking (`core/rank.ts`)
 - **Lexical score:** BM25 over the fields title×3, tags×2, statement×1.5 and rationale×1. Tokenisation lowercases, strips stopwords, applies a light English stem, and keeps simple phrase bigrams.
@@ -172,11 +141,11 @@ seedDemo(): Promise<{ decisions: number; suggestions: number }>  // realistic de
   - same `sourceKey`, or a linked issue: +3
   - recency decay: half-life 365 days
   - SUPERSEDED: ×0.4
-- **Conflict.** A decision counts as a conflict when its status is REJECTED and its score is at least the threshold. It also counts when it is DECIDED and the issue text contains a negating or alternative cue against the decision's key terms. Two examples:
-  - Decision "use Postgres", issue "migrate to MongoDB" (same category of choice).
-  - Decision "do not add SSO via SAML", issue "add SAML SSO".
-
-  Keep this heuristic explainable, and have `reason` say why it fired.
+- **Conflict.** Four fixed rules, each with a stated reason. Superseded and proposed decisions never conflict.
+  - The issue asks for something a REJECTED decision turned down (score at least 0.35).
+  - It picks another option from the same group as a DECIDED choice, for example MongoDB against "use Postgres". This rule needs only a loose match (0.05), and conflicts are never cut from the list for ranking low.
+  - It matches a DECIDED decision that forbids something, for example "never store card numbers".
+  - It removes something a DECIDED decision requires.
 - **Verdict:** CONFLICT if any conflicts, CHECK if any match scores ≥ 0.35, otherwise CLEAR.
 
 ## Decision language detector (`core/extract.ts`)
@@ -191,4 +160,4 @@ seedDemo(): Promise<{ decisions: number; suggestions: number }>  // realistic de
 - No calls to external LLMs and no `@forge/llm`. Rovo does the reasoning; Precedent supplies the context.
 - Checked issues, permission checks and TWG reads run as the user (`api.asUser()`). Other Jira calls use `api.asApp()`, so filter anything they return with `browsableKeys`. Never authorise from action inputs; use `callerId(context)`.
 - UI Kit components only, and no Custom UI.
-- Commits are short and precise, with no attribution trailers.
+- Never keep site data in module-level variables: Forge can serve several sites from one process. Key anything kept by installation.

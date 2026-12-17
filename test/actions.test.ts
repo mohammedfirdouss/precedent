@@ -197,6 +197,14 @@ describe('who-knows', () => {
   });
 });
 
+describe('sample data', () => {
+  it('gives the agent no made-up work item key to link', async () => {
+    svc.getDecision.mockResolvedValue(decision({ sourceType: 'DEMO', sourceKey: 'NWP-102', sourceUrl: null }));
+    const out: any = await getDecisionAction({ decisionId: 7 }, user);
+    expect(out.decision).toMatchObject({ sourceKey: null, link: null, sample: true });
+  });
+});
+
 describe('list-suggestions', () => {
   it('limits results', async () => {
     svc.listSuggestions.mockResolvedValue(Array.from({ length: 30 }, (_, i) => ({

@@ -28,10 +28,13 @@ const Field = ({ label, children }: { label: string; children: React.ReactNode }
   </Stack>
 );
 
-export const DecisionModal = ({ id, others, siteUrl, onClose, onSaved }: {
-  id: number; others: Decision[]; siteUrl?: string; onClose: () => void; onSaved: () => void;
+export const DecisionModal = ({ id, siteUrl, onClose, onSaved }: {
+  id: number; siteUrl?: string; onClose: () => void; onSaved: () => void;
 }) => {
   const [decision, reload] = useAsync(() => call('getDecision', { id }), [id]);
+  // Loaded here, not taken from the table, so a search does not limit which replacement can be picked.
+  const [all] = useAsync(() => call('listDecisions', { limit: 200 }), []);
+  const others = all.state === 'ready' ? all.data.items.filter((d) => d.id !== id) : [];
   return (
     <ModalTransition>
       <Modal onClose={onClose} width="large">

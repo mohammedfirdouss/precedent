@@ -1,7 +1,9 @@
 import React, { useState } from 'react';
 import {
-  Box, Button, ButtonGroup, EmptyState, Inline, Link, Lozenge, SectionMessage, Stack, Text, User, xcss,
+  Box, Button, ButtonGroup, EmptyState, Inline, Link, Lozenge, SectionMessage, Stack, Text, xcss,
 } from '@forge/react';
+import { titleFrom } from '../../core/extract';
+import { isDemo } from '../../core/source';
 import type { Suggestion } from '../../types';
 import { call } from '../api';
 import { AsyncView, errorMessage, useAsync } from './async';
@@ -30,11 +32,6 @@ function confidence(c: number): { label: string; appearance: 'success' | 'inprog
   return { label: `Low confidence · ${pct}`, appearance: 'default' };
 }
 
-function draftTitle(excerpt: string): string {
-  const words = excerpt.replace(/\s+/g, ' ').trim().split(' ');
-  return words.length > 10 ? `${words.slice(0, 10).join(' ')}…` : words.join(' ');
-}
-
 const SuggestionCard = ({ s, siteUrl, busy, onAccept, onDismiss }: {
   s: Suggestion; siteUrl?: string; busy: boolean; onAccept: () => void; onDismiss: () => void;
 }) => {
@@ -48,7 +45,9 @@ const SuggestionCard = ({ s, siteUrl, busy, onAccept, onDismiss }: {
             <Lozenge appearance={conf.appearance}>{conf.label}</Lozenge>
           </Inline>
           <Inline space="space.100" alignBlock="center">
-            <Link href={issueUrl(siteUrl, s.issueKey)} openNewTab>{s.issueKey}</Link>
+            {isDemo(s)
+              ? <Text color="color.text.subtle">{s.issueKey} (sample)</Text>
+              : <Link href={issueUrl(siteUrl, s.issueKey)} openNewTab>{s.issueKey}</Link>}
             <Text size="small" color="color.text.subtlest">{formatDate(s.createdAt)}</Text>
           </Inline>
         </Inline>
@@ -125,13 +124,10 @@ export const InboxTab = ({ siteUrl, version, onChanged }: { siteUrl?: string; ve
           submitLabel="Add to decision log"
           intro={`From a comment on ${accepting.issueKey}. Tidy up the wording before you add it.`}
           initial={{
-            title: draftTitle(accepting.excerpt),
+            title: titleFrom(accepting.excerpt),
             statement: accepting.excerpt,
             status: accepting.detectedStatus,
             ownerAccountId: accepting.authorAccountId,
-            sourceType: 'JIRA_COMMENT',
-            sourceKey: accepting.issueKey,
-            sourceUrl: issueUrl(siteUrl, accepting.issueKey),
           }}
           onClose={() => setAccepting(null)}
           onSubmit={async (edits) => {

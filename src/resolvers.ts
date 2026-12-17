@@ -97,7 +97,7 @@ def('getDecision', async (p) => {
 });
 def('updateStatus', async (p) => svc.updateDecisionStatus(id(p.id), status(p.status, true) as DecisionStatus, p.supersededBy == null || p.supersededBy === '' ? null : id(p.supersededBy, 'supersededBy')));
 def('getStats', async (_p, ctx) => svc.getStats(ctx.accountId));
-def('listSuggestions', async (p, ctx) => svc.listSuggestions(p.state === 'ALL' ? undefined : 'NEW', ctx.accountId));
+def('listSuggestions', async (_p, ctx) => svc.listSuggestions('NEW', ctx.accountId));
 def('acceptSuggestion', async (p, ctx) => svc.acceptSuggestion(id(p.id), parseDecisionInput(p.edits, true), actor(ctx)));
 def('dismissSuggestion', async (p, ctx) => { await svc.dismissSuggestion(id(p.id), ctx.accountId); return { ok: true }; });
 def('backfill', async (_p, ctx) => svc.backfill(ctx.accountId));
@@ -108,10 +108,4 @@ def('setSettings', async (p) => {
   return svc.getSettings();
 });
 def('seedDemo', async () => svc.seedDemo());
-def('whoKnows', async (p, ctx) => {
-  const topic = optStr(p.topic, 500) ?? optStr(p.issueKey, 64) ?? ctx.extension?.issue?.key;
-  if (!topic) throw new BadRequest('topic is required');
-  return svc.whoKnows(topic, ctx.accountId);
-});
-
 export const resolverHandler = resolver.getDefinitions();

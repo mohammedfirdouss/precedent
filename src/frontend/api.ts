@@ -1,6 +1,6 @@
 import { invoke } from '@forge/bridge';
 import type {
-  Decision, DecisionInput, DecisionStatus, Person, PrecedentBrief, Stats, Suggestion,
+  Decision, DecisionInput, DecisionStatus, PrecedentBrief, Stats, Suggestion,
 } from '../types';
 
 export interface Settings { harvestEnabled: boolean; graphConnected: boolean; lastSync?: string }
@@ -20,7 +20,6 @@ interface Resolvers {
   getSettings: [Record<string, never>, Settings];
   setSettings: [{ harvestEnabled: boolean }, Settings];
   seedDemo: [Record<string, never>, { decisions: number; suggestions: number }];
-  whoKnows: [{ topic: string }, Person[]];
 }
 
 export type ResolverName = keyof Resolvers;

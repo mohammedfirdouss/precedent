@@ -84,7 +84,6 @@ const App = () => {
 const BriefView = ({ brief, siteUrl }: { brief: PrecedentBrief; siteUrl?: string }) => {
   const conflictIds = new Set(brief.conflicts.map((c) => c.decision.id));
   const related = brief.matches.filter((m) => !conflictIds.has(m.decision.id)).slice(0, 5);
-  const topScore = Math.max(0, ...brief.matches.map((m) => m.score));
   return (
     <Stack space="space.250">
       <VerdictHeader brief={brief} />
@@ -97,7 +96,7 @@ const BriefView = ({ brief, siteUrl }: { brief: PrecedentBrief; siteUrl?: string
       <Stack space="space.100">
         <SectionHeading hint="Ranked by how closely they match this work item.">Related decisions</SectionHeading>
         {related.length
-          ? related.map((m) => <RelatedDecision key={m.decision.id} match={m} topScore={topScore} siteUrl={siteUrl} />)
+          ? related.map((m) => <RelatedDecision key={m.decision.id} match={m} siteUrl={siteUrl} />)
           : <Text color="color.text.subtlest">No other decisions match this work item.</Text>}
       </Stack>
       {brief.people.length > 0 && (

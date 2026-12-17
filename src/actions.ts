@@ -9,6 +9,7 @@ import {
   searchDecisions,
   whoKnows,
 } from './services';
+import { isDemo, realSourceKey } from './core/source';
 import { needsConsent, NotFoundError } from './errors';
 import type { Decision, DecisionStatus, Person, RankedDecision } from './types';
 
@@ -123,8 +124,9 @@ function compactDecision(d: Decision, detail = false) {
     tags: d.tags,
     ownerAccountId: d.ownerAccountId,
     decidedOn: d.createdAt?.slice(0, 10) ?? null,
-    sourceKey: d.sourceKey,
+    sourceKey: realSourceKey(d),
     link: d.sourceUrl,
+    ...(d.sourceType === 'DEMO' ? { sample: true } : {}),
     supersededBy: decisionRef(d.supersededBy),
   };
 }
@@ -219,7 +221,7 @@ export const listSuggestionsAction = action('list-suggestions', async (payload, 
     total: suggestions.length,
     suggestions: suggestions.slice(0, limit).map((s) => ({
       id: s.id,
-      issueKey: s.issueKey,
+      ...(isDemo(s) ? { issueKey: null, sample: true } : { issueKey: s.issueKey }),
       detectedStatus: s.detectedStatus,
       confidence: Math.round(s.confidence * 100) / 100,
       excerpt: clip(s.excerpt, 280),

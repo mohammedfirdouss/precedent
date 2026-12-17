@@ -29,17 +29,17 @@ See [Configure tools for an external MCP server](https://support.atlassian.com/o
 ## 2. Find the endpoint
 
 ```
-https://mcp.atlassian.com/forge/<appId>
+https://mcp.atlassian.com/forge/5eb1a33b-ecb9-464b-b86f-42cb971a834a
 ```
 
-`<appId>` is the UUID after `ari:cloud:ecosystem::app/` in `app.id` in `manifest.yml`. For the judges' build it is in the submission notes.
+The ID in the address is this app's ID. If you deploy your own copy, use the UUID after `ari:cloud:ecosystem::app/` in `manifest.yml`.
 
 ## 3. Connect a client
 
 ### Claude Code
 
 ```bash
-claude mcp add --transport http precedent https://mcp.atlassian.com/forge/<appId>
+claude mcp add --transport http precedent https://mcp.atlassian.com/forge/5eb1a33b-ecb9-464b-b86f-42cb971a834a
 ```
 
 Run `/mcp` inside Claude Code, select `precedent`, and finish the OAuth 2.1 consent in the browser. Pick the Jira site where Precedent is installed. The tools then appear as `mcp__precedent__check-precedent` and so on.
@@ -51,7 +51,7 @@ Add the server to `~/.cursor/mcp.json` (all projects) or `.cursor/mcp.json` (one
 ```json
 {
   "mcpServers": {
-    "precedent": { "url": "https://mcp.atlassian.com/forge/<appId>" }
+    "precedent": { "url": "https://mcp.atlassian.com/forge/5eb1a33b-ecb9-464b-b86f-42cb971a834a" }
   }
 }
 ```
@@ -86,6 +86,6 @@ The built-in Precedent agent already has these tools plus the `precedent-check` 
 
 - **No tools listed after OAuth.** The admin has not enabled the tools for that site, or you picked a site without Precedent.
 - **`ok: false` with "needs a signed-in Atlassian user" from record-decision.** The session has no user identity. Reconnect with `/mcp`.
-- **Empty results.** The decision log is empty. Run a backfill from the Decision Log Settings tab, or record decisions from the issue panel.
+- **Empty results.** The decision log is empty. Click **Scan last 90 days** on the Decision Log Settings tab, or record decisions from the issue panel.
 
 Sources: [Rovo MCP module](https://developer.atlassian.com/platform/forge/manifest-reference/modules/rovo-mcp/), [Build a Rovo MCP hello world app](https://developer.atlassian.com/platform/forge/build-a-hello-world-rovo-mcp/).
