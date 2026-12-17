@@ -50,7 +50,7 @@ Precedent also reads Jira comments for phrases like "we decided" and suggests th
   - one on new comments finds decisions in what people write
   - one runs hourly to keep the graph copy in sync
 - **No paid AI calls.** Precedent's code does the matching and Rovo writes the answers. Nothing leaves Atlassian, so the app qualifies for Runs on Atlassian.
-- **Tests:** 122 automated tests, including a hand-labelled set of comments for the decision finder (precision 1.0, recall 0.89 on held-out comments).
+- **Tests:** 127 automated tests, including a hand-labelled set of comments for the decision finder (precision 1.0, recall 0.89 on held-out comments).
 
 ## Challenges
 

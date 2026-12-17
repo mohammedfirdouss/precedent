@@ -60,7 +60,7 @@ A work item asking for a GraphQL endpoint was moved to In Progress. Seconds late
 ## Try it
 
 1. Install the app from the installation link. In Jira, open **Apps → Decision Log** and click **Load demo data**. This adds 19 sample decisions from a made-up payments team called Northwind Pay.
-2. Create a work item called *"Add SAML SSO for enterprise customers"* and open the **Precedent** panel on it. It reports a conflict: the team already rejected SAML and chose OIDC.
+2. Create a work item called *"Add SAML SSO for enterprise customers"*. On the work item, click the **Apps** button next to the title and choose **Precedent** to show the panel. It reports a conflict: the team already rejected SAML and chose OIDC.
 3. Click **Ask Precedent** to run the same check in Rovo Chat.
 4. Optional steps for a site admin, in admin.atlassian.com:
    - **Copy decisions into Atlassian search:** Connectors → Add connector → search "Precedent decisions" → give it a name → **Connect**.
@@ -70,7 +70,7 @@ A work item asking for a GraphQL endpoint was moved to In Progress. Seconds late
 
 ```bash
 npm install
-npm test           # 122 tests: matching, conflict rules, Jira permissions, comment detection, actions, Teamwork Graph mapping
+npm test           # 127 tests: matching, conflict rules, Jira permissions, comment detection, actions, Teamwork Graph mapping
 npm run typecheck
 forge deploy -e development && forge install --site <site>.atlassian.net --product jira
 ```

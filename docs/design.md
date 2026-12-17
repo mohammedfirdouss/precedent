@@ -81,7 +81,7 @@ CREATE TABLE IF NOT EXISTS checks (            -- audit: precedent checks + conf
   created_at DATETIME NOT NULL
 );
 ```
-Migrations: `migrationRunner` runs from a scheduled trigger, and `ensureSchema()` runs lazily on first use. There is one runner, in `src/db/migrate.ts`.
+Migrations: `runMigrations()` runs when the app is installed and every hour, and `ensureSchema()` runs it lazily on first use. It first checks whether setup is already done, because Forge allows only 25 schema changes a minute per site. There is one runner, in `src/db/migrate.ts`.
 
 ## Code layout and ownership
 TypeScript, `nodejs24.x`, arm64. Tests use vitest on the pure modules.

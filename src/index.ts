@@ -9,4 +9,4 @@ export {
   recordDecisionAction,
 } from './actions';
 export { validateConnection, onConnectionChange } from './integrations/graph-connector';
-export { onIssueCommented, onScheduled } from './triggers';
+export { onInstalled, onIssueCommented, onScheduled } from './triggers';

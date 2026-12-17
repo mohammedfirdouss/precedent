@@ -1,4 +1,4 @@
-// The app's single migrationRunner. Run from the scheduled trigger and lazily on first use.
+// The app's single migrationRunner. Run on install, hourly, and lazily on first use.
 import { migrationRunner, sql } from '@forge/sql';
 
 const runner = migrationRunner
@@ -38,19 +38,48 @@ const runner = migrationRunner
   via VARCHAR(16) NOT NULL,
   created_at DATETIME NOT NULL
 )`)
-  .enqueue('v004_index_decisions_status', 'CREATE INDEX idx_decisions_status ON decisions (status)')
-  .enqueue('v005_index_suggestions_state', 'CREATE INDEX idx_suggestions_state ON suggestions (state)');
+  .enqueue('v004_index_decisions_status', 'CREATE INDEX IF NOT EXISTS idx_decisions_status ON decisions (status)')
+  .enqueue('v005_index_suggestions_state', 'CREATE INDEX IF NOT EXISTS idx_suggestions_state ON suggestions (state)');
 
-export async function runMigrations(): Promise<string[]> {
-  return runner.run();
+const ATTEMPTS = 3;
+const POLLS = 4;
+const POLL_MS = 750;
+
+/** True when every migration is recorded. A plain query, so it does not use Forge's limit of 25 schema changes a minute. */
+async function schemaReady(): Promise<boolean> {
+  try {
+    const res = await sql.prepare<{ name: string }>('SELECT name FROM __migrations').execute();
+    const done = new Set((res.rows ?? []).map((r) => r.name));
+    return runner.getEnqueued().every((m) => done.has(m.name));
+  } catch {
+    return false; // a new site has no __migrations table yet
+  }
+}
+
+/** Every migration is safe to repeat. If another request is already setting the site up, wait for it to finish. */
+export async function runMigrations(): Promise<void> {
+  if (await schemaReady()) return;
+  for (let attempt = 1; ; attempt++) {
+    try {
+      await runner.run();
+      return;
+    } catch (e) {
+      for (let i = 0; i < POLLS; i++) {
+        await new Promise((r) => setTimeout(r, POLL_MS));
+        if (await schemaReady()) return;
+      }
+      if (attempt >= ATTEMPTS) throw e;
+      console.warn(`[sql] schema setup attempt ${attempt} failed, trying again: ${e instanceof Error ? e.message : String(e)}`);
+    }
+  }
 }
 
 let ready: Promise<void> | null = null;
 
-/** Run migrations once per invocation (warm containers reuse the result). Retries after a failure. */
+/** Run migrations once per invocation (warm containers reuse the result). Starts over after a failure. */
 export function ensureSchema(): Promise<void> {
   if (!ready) {
-    ready = runner.run().then(() => undefined, (e) => { ready = null; throw e; });
+    ready = runMigrations().catch((e) => { ready = null; throw e; });
   }
   return ready;
 }

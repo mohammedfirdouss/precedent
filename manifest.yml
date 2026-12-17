@@ -224,6 +224,10 @@ modules:
       function: trigger-issue-commented
       events:
         - avi:jira:commented:issue
+    - key: set-up-on-install
+      function: trigger-installed
+      events:
+        - avi:forge:installed:app
 
   scheduledTrigger:
     - key: hourly-maintenance
@@ -257,6 +261,8 @@ modules:
       handler: index.onIssueCommented
     - key: trigger-scheduled
       handler: index.onScheduled
+    - key: trigger-installed
+      handler: index.onInstalled
 
 resources:
   - key: issue-panel

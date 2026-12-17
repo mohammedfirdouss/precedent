@@ -40,6 +40,16 @@ export async function onIssueCommented(event: unknown): Promise<void> {
   }
 }
 
+/** Sets up the database as soon as the app is installed, before anyone opens it. */
+export async function onInstalled(_event: unknown): Promise<void> {
+  try {
+    await services.runMigrations();
+    console.log('[installed] database ready');
+  } catch (err) {
+    console.warn(`[installed] migrations failed: ${String(err)}`);
+  }
+}
+
 export async function onScheduled(_event: unknown): Promise<void> {
   try {
     await services.runMigrations();
