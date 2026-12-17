@@ -175,10 +175,14 @@ export async function dismissSuggestion(id: number, accountId: string | undefine
   await setSuggestionState(id, 'DISMISSED');
 }
 
+/** The automation recipe and the agent start their briefs this way. They repeat old decisions, so they are not new ones. */
+const OWN_BRIEF = /^\W*Precedent (check:|· )/i;
+
 export async function harvestIssue(issueKey: string): Promise<number> {
   const comments = await getComments(issueKey);
   let added = 0;
   for (const c of comments) {
+    if (OWN_BRIEF.test(c.body)) continue;
     const x = extractDecision(c.body);
     if (!x.isDecision) continue;
     const created = Date.parse(c.created);

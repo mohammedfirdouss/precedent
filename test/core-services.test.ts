@@ -13,6 +13,7 @@ vi.mock('../src/db/migrate', () => ({ runMigrations: async () => [] }));
 vi.mock('../src/integrations/jira', () => ({
   getIssue: async (key: string) => { if (db.hidden.has(key)) throw issueNotFound(key); return { id: '1', key, summary: 'Add SAML SSO for Acme', description: 'Enterprise tenant needs SAML.', labels: ['sso'], components: [], linkedKeys: [], url: null }; },
   getComments: async () => [
+    { id: 'c0', authorAccountId: 'auto', body: 'Precedent check: CONFLICT\nThe team decided to use OIDC for all enterprise SSO.', created: '2026-12-01T10:00:00Z' },
     { id: 'c1', authorAccountId: 'u-2', body: 'We decided to use OIDC for SSO.', created: '2026-12-01T00:00:00Z' },
     { id: 'c2', authorAccountId: 'u-3', body: 'Should we decide on SAML?', created: '2026-12-01T00:00:00Z' },
   ],
