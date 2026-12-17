@@ -1,6 +1,7 @@
 // Jira REST. Issues are read as the user; comment harvesting runs as the app. adfToText is pure and tested.
 import api, { route } from '@forge/api';
 import { issueNotFound, needsConsent } from '../errors';
+import type { RelatedWork } from '../types';
 
 export interface IssueInfo {
   id: string;
@@ -10,6 +11,8 @@ export interface IssueInfo {
   labels: string[];
   components: string[];
   linkedKeys: string[];
+  /** Parent, subtasks and links, as far as the user can see them. */
+  relatedWork: RelatedWork[];
   url: string | null;
 }
 
@@ -77,15 +80,36 @@ export async function issueUrl(key: string): Promise<string | null> {
   return b ? `${b}/browse/${key}` : null;
 }
 
+const list = (v: unknown): any[] => (Array.isArray(v) ? v : []);
+
+/** Related work from an issue's own fields, in the same order and wording as the Teamwork Graph reads. Pure. */
+export function relatedFromFields(f: any, base: string | null): RelatedWork[] {
+  const out: RelatedWork[] = [];
+  const add = (i: any, relation: string) => {
+    if (typeof i?.key !== 'string') return;
+    out.push({ key: i.key, title: String(i.fields?.summary ?? i.key), relation, ...(base ? { url: `${base}/browse/${i.key}` } : {}) });
+  };
+  for (const l of list(f?.issuelinks)) {
+    if (l?.inwardIssue) add(l.inwardIssue, String(l.type?.inward ?? 'linked').replace(/^is blocked by$/i, 'blocked by'));
+    else add(l?.outwardIssue, String(l?.type?.outward ?? 'linked'));
+  }
+  add(f?.parent, 'parent');
+  for (const s of list(f?.subtasks)) add(s, 'child');
+  const order = ['blocked by', 'blocks', 'parent', 'child'];
+  const rank = (r: RelatedWork) => (order.indexOf(r.relation) + order.length + 1) % (order.length + 1);
+  return out.sort((a, b) => rank(a) - rank(b));
+}
+
 /** Reads the issue as the invoking user, so Jira answers 404 for hidden and missing issues alike. */
 export async function getIssue(issueKey: string): Promise<IssueInfo> {
-  const res = await api.asUser().requestJira(route`/rest/api/3/issue/${issueKey}?fields=summary,description,labels,components,issuelinks`);
+  const res = await api.asUser().requestJira(route`/rest/api/3/issue/${issueKey}?fields=summary,description,labels,components,issuelinks,parent,subtasks`);
   if (res.status === 404) throw issueNotFound(issueKey);
   const j = await getJson<{ id: string; key: string; fields: any }>(res, `issue ${issueKey}`);
   const f = j.fields ?? {};
-  const linkedKeys: string[] = (f.issuelinks ?? [])
+  const linkedKeys: string[] = list(f.issuelinks)
     .map((l: any) => l?.outwardIssue?.key ?? l?.inwardIssue?.key)
     .filter((k: unknown): k is string => typeof k === 'string');
+  const base = await baseUrl();
   return {
     id: String(j.id),
     key: j.key,
@@ -94,7 +118,8 @@ export async function getIssue(issueKey: string): Promise<IssueInfo> {
     labels: Array.isArray(f.labels) ? f.labels.map(String) : [],
     components: Array.isArray(f.components) ? f.components.map((c: any) => String(c?.name ?? '')).filter(Boolean) : [],
     linkedKeys,
-    url: await issueUrl(j.key),
+    relatedWork: relatedFromFields(f, base),
+    url: base ? `${base}/browse/${j.key}` : null,
   };
 }
 

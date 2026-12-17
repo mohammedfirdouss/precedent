@@ -8,10 +8,10 @@ const db = vi.hoisted(() => ({ decisions: [] as any[], suggestions: [] as any[],
 vi.mock('@forge/api', () => ({ default: { asApp: () => ({}) }, route: () => '' }));
 vi.mock('@forge/kvs', () => { const m = new Map(); return { kvs: { get: async (k: string) => m.get(k), set: async (k: string, v: unknown) => void m.set(k, v) } }; });
 const getPeopleForIssues = vi.hoisted(() => vi.fn(async (_keys: string[]) => [] as any[]));
-vi.mock('../src/integrations/twg', () => ({ getPeopleForIssues, getIssueGraphContext: async () => ({ relatedWork: [], goals: [], people: [] }) }));
+vi.mock('../src/integrations/twg', () => ({ getPeopleForIssues, getIssueGraphContext: async () => ({ relatedWork: [{ key: 'NWP-5', title: 'From graph', relation: 'parent' }], goals: [], people: [] }) }));
 vi.mock('../src/db/migrate', () => ({ runMigrations: async () => [] }));
 vi.mock('../src/integrations/jira', () => ({
-  getIssue: async (key: string) => { if (db.hidden.has(key)) throw issueNotFound(key); return { id: '1', key, summary: 'Add SAML SSO for Acme', description: 'Enterprise tenant needs SAML.', labels: ['sso'], components: [], linkedKeys: [], url: null }; },
+  getIssue: async (key: string) => { if (db.hidden.has(key)) throw issueNotFound(key); return { id: '1', key, summary: 'Add SAML SSO for Acme', description: 'Enterprise tenant needs SAML.', labels: ['sso'], components: [], linkedKeys: [], relatedWork: [{ key: 'NWP-5', title: 'From Jira', relation: 'parent' }, { key: 'NWP-6', title: 'Jira only', relation: 'child' }, { key: 'NWP-6', title: 'Repeat', relation: 'relates to' }, { key, title: 'Itself', relation: 'parent' }, { key: 'SEC-9', title: 'Hidden', relation: 'blocks' }], url: null }; },
   getComments: async () => db.comments ?? [
     { id: 'c0', authorAccountId: 'auto', body: 'Precedent check: CONFLICT\nThe team decided to use OIDC for all enterprise SSO.', created: '2026-12-01T10:00:00Z' },
     { id: 'c1', authorAccountId: 'u-2', body: 'We decided to use OIDC for SSO.', created: '2026-12-01T00:00:00Z' },
@@ -110,6 +110,12 @@ describe('services', () => {
     expect(d.sourceUrl).toBe('https://site/browse/NWP-9?focusedCommentId=c1');
     expect(db.suggestions[0].state).toBe('ACCEPTED');
     await expect(svc.acceptSuggestion(s.id, {}, 'me')).rejects.toThrow(/already accepted/);
+  });
+
+  it('fills gaps in Teamwork Graph related work from the issue itself, once each and only if visible', async () => {
+    db.hidden.add('SEC-9');
+    const b = await svc.checkPrecedent('NWP-300', 'PANEL', 'me');
+    expect(b.relatedWork.map((w) => w.title)).toEqual(['From graph', 'Jira only']);
   });
 
   it('getStats fills every status', async () => {

@@ -19,7 +19,7 @@
    - **Precedent check.** Decisions related to this issue, ranked. Each shows its status (DECIDED, REJECTED or SUPERSEDED), owner, date, rationale snippet and a source link.
    - **Conflict banner.** Appears when the issue matches a REJECTED or contradicting decision, for example "⚠ Decided against in DEC-7 by Ada on 2026-03-02: <reason>".
    - **Loop in.** The people to involve: decision owners for related decisions, plus people from the TWG related-work graph.
-   - **Related work.** Pulled from TWG: blockers, linked issues and goals.
+   - **Related work.** Pulled from TWG, with gaps filled from the issue's own Jira fields: blockers, linked issues and goals.
    - **Record decision.** A form that captures a decision from this issue (title, statement, rationale, status, tags, owner) into the ledger.
    - **Ask Precedent.** A button that opens the Rovo agent with this issue as context (`rovo.open`).
 2. **Jira global page "Decision Log"**:

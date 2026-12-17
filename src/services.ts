@@ -46,6 +46,11 @@ export async function checkPrecedent(issueKey: string, via: Via, accountId: stri
   if (!accountId) throw issueNotFound(issueKey);
   const issue = await getIssue(issueKey);
   const [ledger, graph] = await Promise.all([loadLedger(), getIssueGraphContext(issue.key, issue.id)]);
+  // Teamwork Graph first; the issue's own fields fill in whatever it failed to return.
+  const seen = new Set([issue.key, ...graph.relatedWork.map((w) => w.key)]);
+  const gaps = issue.relatedWork.filter((w) => !seen.has(w.key) && seen.add(w.key));
+  const canSee = gaps.length ? await browsableKeys(accountId, gaps.map((w) => w.key)) : new Set<string>();
+  const fromJira = gaps.filter((w) => canSee.has(w.key));
   const ranked = rankDecisions(ledger, {
     key: issue.key,
     text: `${issue.summary}\n${issue.summary}\n${issue.description}`,
@@ -59,7 +64,7 @@ export async function checkPrecedent(issueKey: string, via: Via, accountId: stri
     summary: issue.summary,
     ranked,
     people: withNames(graph.people, names),
-    relatedWork: graph.relatedWork,
+    relatedWork: [...graph.relatedWork, ...fromJira],
     goals: graph.goals,
     names,
   });

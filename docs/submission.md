@@ -50,12 +50,12 @@ Precedent also reads Jira comments for phrases like "we decided" and suggests th
   - one on new comments finds decisions in what people write
   - one runs hourly to keep the graph copy in sync
 - **No paid AI calls.** Precedent's code does the matching and Rovo writes the answers. Nothing leaves Atlassian, so the app qualifies for Runs on Atlassian.
-- **Tests:** 105 automated tests, including a hand-labelled set of comments for the decision finder (precision 1.0, recall 0.89 on held-out comments).
+- **Tests:** 122 automated tests, including a hand-labelled set of comments for the decision finder (precision 1.0, recall 0.89 on held-out comments).
 
 ## Challenges
 
 - **Forge SQL quirks.** Forge SQL rejects bound values for `LIMIT` and `OFFSET`, and its ID counter jumps by thousands. Both only showed up on a live site, so I added logging that prints the database's own error details. I then switched to checked inline limits and sequential IDs.
-- **Unreliable graph queries.** Teamwork Graph queries sometimes fail for one relationship and succeed for the rest. The app shows what it got and retries only the missing parts, so the panel never breaks.
+- **Unreliable graph queries.** Teamwork Graph queries sometimes fail for some or all relationships. The app keeps what it got, retries the missing parts, then fills any gaps from the ticket's own links in Jira, so the panel never breaks.
 - **What automation agents can do.** Agents started by automation can only call read actions. The automation is therefore a check that comments, and recording a decision stays a deliberate human action.
 
 ## Accomplishments

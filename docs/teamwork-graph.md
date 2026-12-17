@@ -20,6 +20,7 @@ How it works:
 - **Work item ARI.** It has the form `ari:cloud:jira:{cloudId}:issue/{issueId}`. The cloud id comes from the invocation's context ARI (`ari:cloud:jira::site/{cloudId}`). This is the same value `@forge/api` sends as `X-Query-Context`. When only the key is known, the issue id comes from `GET /rest/api/3/issue/{key}`.
 - **People.** They come from the assignees of the related work. For `getPeopleForIssues`, they come from the assignees and reporters returned by a Jira search, enriched with their TWG teams.
 - **Failures.** Each call fails soft and returns empty results. An HTTP error, a GraphQL error, no user context (triggers) or a missing scope all lead to empty results and a `console.warn`. The whole lookup has a 3 second budget.
+- **Gaps.** If the graph does not return a relation, related work is filled in from the work item's own parent, subtask and link fields in Jira. Goals and teams have no such backup.
 - **Retry.** If the server rejects the full query, it is retried once without the `assignee` selection.
 
 ## What we write

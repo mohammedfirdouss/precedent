@@ -6,7 +6,7 @@ vi.mock('@forge/api', () => ({
   default: { asApp: () => ({ requestJira }), asUser: () => ({ requestJira: asUserJira }) },
   route: (s: TemplateStringsArray, ...v: unknown[]) => String.raw(s, ...v),
 }));
-const { browsableKeys, getComments, getIssue } = await import('../src/integrations/jira');
+const { browsableKeys, getComments, getIssue, relatedFromFields } = await import('../src/integrations/jira');
 
 const res = (status: number, body: unknown) => ({ ok: status < 400, status, json: async () => body, text: async () => JSON.stringify(body) });
 
@@ -69,5 +69,19 @@ describe('Jira permission checks', () => {
     const body = { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'mention', attrs: { id: 'x', text: '@Ada Okafor' } }, { type: 'text', text: ' and I agreed to use OIDC.' }] }] };
     requestJira.mockResolvedValue(res(200, { total: 1, comments: [{ id: '1', author: { accountId: 'a' }, body, created: '', visibility: { type: 'role', value: 'Administrators' } }] }));
     expect((await getComments('A-1'))[0]).toMatchObject({ body: '@user and I agreed to use OIDC.', restricted: true });
+  });
+});
+
+describe('relatedFromFields', () => {
+  it('reads links, parent and subtasks, blockers first', () => {
+    const i = (key: string) => ({ key, fields: { summary: `About ${key}` } });
+    const blocks = { inward: 'is blocked by', outward: 'blocks' };
+    const out = relatedFromFields({ parent: i('A-1'), subtasks: [i('A-2')], issuelinks: [
+      { type: { inward: 'relates to', outward: 'relates to' }, outwardIssue: i('A-5') },
+      { type: blocks, outwardIssue: i('A-4') }, { type: blocks, inwardIssue: i('A-3') }] }, 'https://s');
+    expect(out.map((r) => [r.key, r.relation])).toEqual([['A-3', 'blocked by'], ['A-4', 'blocks'], ['A-1', 'parent'], ['A-2', 'child'], ['A-5', 'relates to']]);
+    expect(out[0]).toMatchObject({ title: 'About A-3', url: 'https://s/browse/A-3' });
+    expect(relatedFromFields({}, null)).toEqual([]);
+    expect(relatedFromFields({ subtasks: {}, issuelinks: [null, {}], parent: {} }, null)).toEqual([]);
   });
 });
