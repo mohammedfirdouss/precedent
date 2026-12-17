@@ -61,6 +61,11 @@ describe('buildBrief', () => {
 });
 
 describe('mergePeople', () => {
+  it('keeps DEC-1 when the same person also owns DEC-10, and repeats nothing', () => {
+    const [p] = mergePeople([{ accountId: 'a', why: 'owns DEC-10' }, { accountId: 'a', why: 'owns DEC-1' }], [{ accountId: 'a', why: 'owns DEC-10; owns DEC-1' }]);
+    expect(p.why).toBe('owns DEC-10; owns DEC-1');
+  });
+
   it('dedupes by accountId and ignores junk', () => {
     const p = mergePeople([{ accountId: 'a', why: 'x' }], [{ accountId: 'a', displayName: 'A', why: 'y' }, { accountId: '', why: 'z' }], undefined);
     expect(p).toEqual([{ accountId: 'a', displayName: 'A', why: 'x; y' }]);
