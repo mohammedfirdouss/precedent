@@ -3,7 +3,7 @@ import { issueNotFound } from '../src/errors';
 import type { Decision, Suggestion } from '../src/types';
 
 // In-memory stand-ins for the SQL layer and Forge APIs.
-const db = vi.hoisted(() => ({ decisions: [] as any[], suggestions: [] as any[], checks: [] as any[], hidden: new Set<string>() }));
+const db = vi.hoisted(() => ({ decisions: [] as any[], suggestions: [] as any[], checks: [] as any[], hidden: new Set<string>(), comments: undefined as any[] | undefined }));
 
 vi.mock('@forge/api', () => ({ default: { asApp: () => ({}) }, route: () => '' }));
 vi.mock('@forge/kvs', () => { const m = new Map(); return { kvs: { get: async (k: string) => m.get(k), set: async (k: string, v: unknown) => void m.set(k, v) } }; });
@@ -12,7 +12,7 @@ vi.mock('../src/integrations/twg', () => ({ getPeopleForIssues, getIssueGraphCon
 vi.mock('../src/db/migrate', () => ({ runMigrations: async () => [] }));
 vi.mock('../src/integrations/jira', () => ({
   getIssue: async (key: string) => { if (db.hidden.has(key)) throw issueNotFound(key); return { id: '1', key, summary: 'Add SAML SSO for Acme', description: 'Enterprise tenant needs SAML.', labels: ['sso'], components: [], linkedKeys: [], url: null }; },
-  getComments: async () => [
+  getComments: async () => db.comments ?? [
     { id: 'c0', authorAccountId: 'auto', body: 'Precedent check: CONFLICT\nThe team decided to use OIDC for all enterprise SSO.', created: '2026-12-01T10:00:00Z' },
     { id: 'c1', authorAccountId: 'u-2', body: 'We decided to use OIDC for SSO.', created: '2026-12-01T00:00:00Z' },
     { id: 'c2', authorAccountId: 'u-3', body: 'Should we decide on SAML?', created: '2026-12-01T00:00:00Z' },
@@ -89,6 +89,17 @@ describe('services', () => {
     expect(await svc.harvestIssue('NWP-9')).toBe(1);
     expect(await svc.harvestIssue('NWP-9')).toBe(0);
     expect((await svc.backfill('me')).scanned).toBe(2);
+  });
+
+  it('skips restricted comments and its own briefs, but not people discussing a check', async () => {
+    const c = (id: string, body: string, restricted = false) => ({ id, authorAccountId: 'a', body, created: '2026-12-01T10:00:00Z', restricted });
+    db.comments = [
+      c('r', 'We decided to use OIDC for SSO.', true),
+      c('b', 'Here is the brief.\nPrecedent check: CONFLICT\nThe team decided to use OIDC for SSO.'),
+      c('h', 'Precedent check: I read DEC-4. We decided to use OIDC for SSO.'),
+    ];
+    try { expect(await svc.harvestIssue('NWP-9')).toBe(1); } finally { db.comments = undefined; }
+    expect(db.suggestions.map((s: any) => s.commentId)).toEqual(['h']);
   });
 
   it('acceptSuggestion defaults owner to the actor and marks it accepted', async () => {

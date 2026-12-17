@@ -18,6 +18,8 @@ export interface CommentInfo {
   authorAccountId: string | null;
   body: string;
   created: string;
+  /** Limited to a role or group, so it must not be quoted to others. */
+  restricted?: boolean;
 }
 
 type Adf = { type?: string; text?: string; content?: Adf[]; attrs?: Record<string, unknown> };
@@ -105,7 +107,7 @@ export async function getComments(issueKey: string, cap = 500): Promise<CommentI
     const j = await getJson<{ comments?: any[]; total?: number }>(res, `comments ${issueKey}`);
     const page = j.comments ?? [];
     for (const c of page) {
-      out.push({ id: String(c.id), authorAccountId: c.author?.accountId ?? null, body: adfToText(c.body, true), created: String(c.created ?? '') });
+      out.push({ id: String(c.id), authorAccountId: c.author?.accountId ?? null, body: adfToText(c.body, true), created: String(c.created ?? ''), restricted: !!c.visibility });
     }
     startAt += page.length;
     if (!page.length || startAt >= (j.total ?? 0)) break;

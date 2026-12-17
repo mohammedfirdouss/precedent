@@ -67,7 +67,7 @@ describe('Jira permission checks', () => {
 
   it('drops mention names from comments', async () => {
     const body = { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'mention', attrs: { id: 'x', text: '@Ada Okafor' } }, { type: 'text', text: ' and I agreed to use OIDC.' }] }] };
-    requestJira.mockResolvedValue(res(200, { total: 1, comments: [{ id: '1', author: { accountId: 'a' }, body, created: '' }] }));
-    expect((await getComments('A-1'))[0].body).toBe('@user and I agreed to use OIDC.');
+    requestJira.mockResolvedValue(res(200, { total: 1, comments: [{ id: '1', author: { accountId: 'a' }, body, created: '', visibility: { type: 'role', value: 'Administrators' } }] }));
+    expect((await getComments('A-1'))[0]).toMatchObject({ body: '@user and I agreed to use OIDC.', restricted: true });
   });
 });

@@ -40,6 +40,7 @@ The app writes operational logs (for example, error messages and work item keys)
 
 ## Retention and deletion
 
+- Comments limited to a role or group are never saved as suggestions.
 - Data stays until the app is uninstalled. The app can mark a decision as superseded and dismiss a suggestion, but it has no button to delete them.
 - After the app is uninstalled, Atlassian keeps its Forge storage for a short retention period (28 days at the time of writing) and then deletes it.
 

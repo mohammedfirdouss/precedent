@@ -176,13 +176,13 @@ export async function dismissSuggestion(id: number, accountId: string | undefine
 }
 
 /** The automation recipe and the agent start their briefs this way. They repeat old decisions, so they are not new ones. */
-const OWN_BRIEF = /^\W*Precedent (check:|· )/i;
+const OWN_BRIEF = /^\W*Precedent (check:\W*(CONFLICT|CHECK|CLEAR|unavailable)\b|· [A-Z][A-Z0-9_]*-\d)/im;
 
 export async function harvestIssue(issueKey: string): Promise<number> {
   const comments = await getComments(issueKey);
   let added = 0;
   for (const c of comments) {
-    if (OWN_BRIEF.test(c.body)) continue;
+    if (c.restricted || OWN_BRIEF.test(c.body)) continue;
     const x = extractDecision(c.body);
     if (!x.isDecision) continue;
     const created = Date.parse(c.created);
