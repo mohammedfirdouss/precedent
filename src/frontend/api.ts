@@ -16,7 +16,7 @@ interface Resolvers {
   listSuggestions: [Record<string, never>, Suggestion[]];
   acceptSuggestion: [{ id: number; edits: Partial<DecisionInput> }, Decision];
   dismissSuggestion: [{ id: number }, { ok: true }];
-  backfill: [{ jql?: string }, { scanned: number; suggestions: number }];
+  backfill: [Record<string, never>, { scanned: number; suggestions: number }];
   getSettings: [Record<string, never>, Settings];
   setSettings: [{ harvestEnabled: boolean }, Settings];
   seedDemo: [Record<string, never>, { decisions: number; suggestions: number }];

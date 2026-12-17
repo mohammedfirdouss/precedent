@@ -6,10 +6,11 @@ import { rankDecisions } from './core/rank';
 import { allTags, countByStatus, findDecisionIdByTitle, getDecisionById, insertDecision, loadLedger, pageDecisions, perMonth, setStatus, STATUSES } from './db/decisions';
 import { checkTotals, recordCheck, type Via } from './db/checks';
 import { runMigrations as runAll } from './db/migrate';
-import { countOpenSuggestions, getSuggestion, insertSuggestion, listSuggestionRows, setSuggestionState } from './db/suggestions';
+import { getSuggestion, insertSuggestion, listSuggestionRows, setSuggestionState } from './db/suggestions';
 import { DEMO_DECISIONS, DEMO_PEOPLE, DEMO_SUGGESTIONS } from './demo';
 import { getConnectionStatus, syncDecision, syncDecisions } from './integrations/graph-connector';
-import { getComments, getDisplayNames, getIssue, issueUrl, searchIssueKeys } from './integrations/jira';
+import { issueNotFound, NotFoundError } from './errors';
+import { browsableKeys, getComments, getDisplayNames, getIssue, issueUrl, searchIssueKeys } from './integrations/jira';
 import { getIssueGraphContext, getPeopleForIssues } from './integrations/twg';
 import type { Decision, DecisionInput, DecisionStatus, Person, PrecedentBrief, RankedDecision, Stats, Suggestion } from './types';
 
@@ -41,7 +42,8 @@ export async function runMigrations(): Promise<void> {
   await runAll();
 }
 
-export async function checkPrecedent(issueKey: string, via: Via): Promise<PrecedentBrief> {
+export async function checkPrecedent(issueKey: string, via: Via, accountId: string | undefined): Promise<PrecedentBrief> {
+  if (!accountId) throw issueNotFound(issueKey);
   const issue = await getIssue(issueKey);
   const [ledger, graph] = await Promise.all([loadLedger(), getIssueGraphContext(issue.key, issue.id)]);
   const ranked = rankDecisions(ledger, {
@@ -94,16 +96,16 @@ export async function updateDecisionStatus(id: number, status: DecisionStatus, s
   return d;
 }
 
-export async function whoKnows(topicOrIssueKey: string): Promise<Person[]> {
+export async function whoKnows(topicOrIssueKey: string, accountId: string | undefined): Promise<Person[]> {
   const t = topicOrIssueKey.trim();
   if (!t) return [];
   if (isIssueKey(t)) {
-    const brief = await checkPrecedent(t.toUpperCase(), 'AGENT');
+    const brief = await checkPrecedent(t.toUpperCase(), 'AGENT', accountId);
     return brief.people;
   }
   const ranked = (await searchDecisions(t, { limit: 8 })).filter((r) => r.score > 0);
   const sourceKeys = [...new Set(ranked.map((r) => r.decision.sourceKey).filter((k): k is string => !!k))];
-  const graphPeople = await getPeopleForIssues(sourceKeys);
+  const graphPeople = await getPeopleForIssues([...(await browsableKeys(accountId, sourceKeys))]);
   const names = await namesFor([...ranked.map((r) => r.decision.ownerAccountId), ...graphPeople.map((p) => p.accountId)]);
   return withNames(mergePeople(ownersAsPeople(ranked, names), graphPeople), names).slice(0, 10);
 }
@@ -118,8 +120,23 @@ export async function listDecisions(opts: { q?: string; status?: DecisionStatus;
   return pageDecisions({ status: opts.status, tag: opts.tag, offset, limit });
 }
 
-export async function listSuggestions(state?: 'NEW'): Promise<Suggestion[]> {
-  return listSuggestionRows(state);
+const isDemo = (s: Suggestion) => !!s.commentId?.startsWith('demo-');
+
+/** Suggestions quote Jira comments, so only those on work items the user may browse are returned. */
+async function visibleSuggestions(state: 'NEW' | undefined, accountId: string | undefined): Promise<Suggestion[]> {
+  const rows = await listSuggestionRows(state, 2000);
+  const visible = await browsableKeys(accountId, rows.filter((s) => !isDemo(s)).map((s) => s.issueKey));
+  return rows.filter((s) => isDemo(s) || visible.has(s.issueKey));
+}
+
+export async function listSuggestions(state: 'NEW' | undefined, accountId: string | undefined): Promise<Suggestion[]> {
+  return (await visibleSuggestions(state, accountId)).slice(0, 200);
+}
+
+async function visibleSuggestion(id: number, accountId: string | undefined): Promise<Suggestion> {
+  const s = await getSuggestion(id);
+  if (!s || !(isDemo(s) || (await browsableKeys(accountId, [s.issueKey])).has(s.issueKey))) throw new NotFoundError(`Suggestion ${id} not found`);
+  return s;
 }
 
 /** Turn a suggestion's excerpt into a short decision title. */
@@ -135,8 +152,7 @@ export function titleFrom(excerpt: string): string {
 }
 
 export async function acceptSuggestion(id: number, edits: Partial<DecisionInput>, actor: string): Promise<Decision> {
-  const s = await getSuggestion(id);
-  if (!s) throw new Error(`Suggestion ${id} not found`);
+  const s = await visibleSuggestion(id, actor);
   if (s.state !== 'NEW') throw new Error(`Suggestion ${id} is already ${s.state.toLowerCase()}`);
   const url = edits.sourceUrl ? null : await issueUrl(s.issueKey).catch(() => null);
   const d = await recordDecision({
@@ -154,8 +170,8 @@ export async function acceptSuggestion(id: number, edits: Partial<DecisionInput>
   return d;
 }
 
-export async function dismissSuggestion(id: number): Promise<void> {
-  if (!(await getSuggestion(id))) throw new Error(`Suggestion ${id} not found`);
+export async function dismissSuggestion(id: number, accountId: string | undefined): Promise<void> {
+  await visibleSuggestion(id, accountId);
   await setSuggestionState(id, 'DISMISSED');
 }
 
@@ -171,15 +187,20 @@ export async function harvestIssue(issueKey: string): Promise<number> {
   return added;
 }
 
-export async function backfill(jql?: string, maxIssues = 50): Promise<{ scanned: number; suggestions: number }> {
-  const keys = await searchIssueKeys(jql?.trim() || DEFAULT_JQL, Math.min(50, Math.max(1, maxIssues)));
+/** Scans recent work items for everyone's Inbox, but reports only on the ones the caller may browse. */
+export async function backfill(accountId: string | undefined, maxIssues = 50): Promise<{ scanned: number; suggestions: number }> {
+  const keys = await searchIssueKeys(DEFAULT_JQL, Math.min(50, Math.max(1, maxIssues)));
+  const visible = await browsableKeys(accountId, keys);
   let suggestions = 0;
-  for (const k of keys) suggestions += await harvestIssue(k).catch(() => 0);
-  return { scanned: keys.length, suggestions };
+  for (const k of keys) {
+    const added = await harvestIssue(k).catch(() => 0);
+    if (visible.has(k)) suggestions += added;
+  }
+  return { scanned: visible.size, suggestions };
 }
 
-export async function getStats(): Promise<Stats> {
-  const [statusRows, tags, months, totals, open] = await Promise.all([countByStatus(), allTags(), perMonth(), checkTotals(), countOpenSuggestions()]);
+export async function getStats(accountId: string | undefined): Promise<Stats> {
+  const [statusRows, tags, months, totals, open] = await Promise.all([countByStatus(), allTags(), perMonth(), checkTotals(), visibleSuggestions('NEW', accountId)]);
   const byStatus = Object.fromEntries(STATUSES.map((s) => [s, 0])) as Record<DecisionStatus, number>;
   for (const r of statusRows) if ((STATUSES as string[]).includes(r.status)) byStatus[r.status as DecisionStatus] = Number(r.n);
   const tagCounts = new Map<string, number>();
@@ -192,7 +213,7 @@ export async function getStats(): Promise<Stats> {
     perMonth: months,
     checks: totals.checks,
     conflictsFlagged: totals.conflictsFlagged,
-    openSuggestions: open,
+    openSuggestions: open.length,
   };
 }
 

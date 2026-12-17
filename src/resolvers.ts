@@ -1,5 +1,6 @@
 // UI Kit resolvers. Payloads are validated here; failures throw so `invoke` rejects in the UI.
 import Resolver from '@forge/resolver';
+import { needsConsent } from './errors';
 import * as svc from './services';
 import type { DecisionInput, DecisionStatus } from './types';
 
@@ -67,6 +68,7 @@ function def(name: string, fn: (payload: Record<string, unknown>, ctx: Ctx) => P
       const out = await fn(obj(payload), (context ?? {}) as Ctx);
       return JSON.parse(JSON.stringify(out ?? null));
     } catch (e) {
+      if (needsConsent(e)) throw e;
       const msg = e instanceof Error ? e.message : String(e);
       console.error(`resolver ${name} failed: ${msg}`);
       throw new Error(msg);
@@ -82,7 +84,7 @@ function actor(ctx: Ctx): string {
 def('getBrief', async (p, ctx) => {
   const key = optStr(p.issueKey, 64) ?? ctx.extension?.issue?.key;
   if (!key) throw new BadRequest('issueKey is required');
-  return svc.checkPrecedent(key, 'PANEL');
+  return svc.checkPrecedent(key, 'PANEL', ctx.accountId);
 });
 def('recordDecision', async (p, ctx) => svc.recordDecision(parseDecisionInput(p), actor(ctx)));
 def('listDecisions', async (p) => svc.listDecisions({
@@ -94,11 +96,11 @@ def('getDecision', async (p) => {
   return d;
 });
 def('updateStatus', async (p) => svc.updateDecisionStatus(id(p.id), status(p.status, true) as DecisionStatus, p.supersededBy == null || p.supersededBy === '' ? null : id(p.supersededBy, 'supersededBy')));
-def('getStats', async () => svc.getStats());
-def('listSuggestions', async (p) => svc.listSuggestions(p.state === 'ALL' ? undefined : 'NEW'));
+def('getStats', async (_p, ctx) => svc.getStats(ctx.accountId));
+def('listSuggestions', async (p, ctx) => svc.listSuggestions(p.state === 'ALL' ? undefined : 'NEW', ctx.accountId));
 def('acceptSuggestion', async (p, ctx) => svc.acceptSuggestion(id(p.id), parseDecisionInput(p.edits, true), actor(ctx)));
-def('dismissSuggestion', async (p) => { await svc.dismissSuggestion(id(p.id)); return { ok: true }; });
-def('backfill', async (p) => svc.backfill(optStr(p.jql, 2000)));
+def('dismissSuggestion', async (p, ctx) => { await svc.dismissSuggestion(id(p.id), ctx.accountId); return { ok: true }; });
+def('backfill', async (_p, ctx) => svc.backfill(ctx.accountId));
 def('getSettings', async () => svc.getSettings());
 def('setSettings', async (p) => {
   if (p.harvestEnabled !== undefined && typeof p.harvestEnabled !== 'boolean') throw new BadRequest('harvestEnabled must be a boolean');
@@ -109,7 +111,7 @@ def('seedDemo', async () => svc.seedDemo());
 def('whoKnows', async (p, ctx) => {
   const topic = optStr(p.topic, 500) ?? optStr(p.issueKey, 64) ?? ctx.extension?.issue?.key;
   if (!topic) throw new BadRequest('topic is required');
-  return svc.whoKnows(topic);
+  return svc.whoKnows(topic, ctx.accountId);
 });
 
 export const resolverHandler = resolver.getDefinitions();

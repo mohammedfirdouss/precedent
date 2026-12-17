@@ -91,7 +91,7 @@ describe('check-precedent', () => {
   it('falls back to the work item in view and leads with conflicts', async () => {
     svc.checkPrecedent.mockResolvedValue(brief);
     const out: any = await checkPrecedentAction({ context: { jira: { issueKey: 'ENG-42' } } }, user);
-    expect(svc.checkPrecedent).toHaveBeenCalledWith('ENG-42', 'AGENT');
+    expect(svc.checkPrecedent).toHaveBeenCalledWith('ENG-42', 'AGENT', 'acc-1');
     expect(out.ok).toBe(true);
     expect(out.verdict).toBe('CONFLICT');
     expect(out.conflicts[0].id).toBe('DEC-7');
@@ -103,13 +103,13 @@ describe('check-precedent', () => {
   it('reads the key from the viewed url when issueKey is not a key', async () => {
     svc.checkPrecedent.mockResolvedValue(brief);
     await checkPrecedentAction({ context: { jira: { issueKey: 5, url: 'https://x.atlassian.net/browse/ENG-5' } } }, user);
-    expect(svc.checkPrecedent).toHaveBeenCalledWith('ENG-5', 'AGENT');
+    expect(svc.checkPrecedent).toHaveBeenCalledWith('ENG-5', 'AGENT', 'acc-1');
   });
 
   it('prefers a valid explicit key', async () => {
     svc.checkPrecedent.mockResolvedValue(brief);
     await checkPrecedentAction({ issueKey: 'ops-9', context: { jira: { issueKey: 'ENG-42' } } }, user);
-    expect(svc.checkPrecedent).toHaveBeenCalledWith('OPS-9', 'AGENT');
+    expect(svc.checkPrecedent).toHaveBeenCalledWith('OPS-9', 'AGENT', 'acc-1');
   });
 
   it('asks for a key when there is none', async () => {
@@ -168,15 +168,15 @@ describe('who-knows', () => {
   it('uppercases a bare issue key', async () => {
     svc.whoKnows.mockResolvedValue([{ accountId: 'ada', why: 'Owner' }]);
     const out: any = await whoKnowsAction({ topic: 'eng-42' }, user);
-    expect(svc.whoKnows).toHaveBeenCalledWith('ENG-42');
+    expect(svc.whoKnows).toHaveBeenCalledWith('ENG-42', 'acc-1');
     expect(out.people[0]).toEqual({ accountId: 'ada', displayName: null, why: 'Owner' });
   });
   it('keeps free-text topics and falls back to the work item in view', async () => {
     svc.whoKnows.mockResolvedValue([]);
     await whoKnowsAction({ topic: 'billing retries for ENG-4' }, user);
-    expect(svc.whoKnows).toHaveBeenLastCalledWith('billing retries for ENG-4');
+    expect(svc.whoKnows).toHaveBeenLastCalledWith('billing retries for ENG-4', 'acc-1');
     await whoKnowsAction({ context: { jira: { issueKey: 'ENG-5' } } }, user);
-    expect(svc.whoKnows).toHaveBeenLastCalledWith('ENG-5');
+    expect(svc.whoKnows).toHaveBeenLastCalledWith('ENG-5', 'acc-1');
   });
 });
 
@@ -187,7 +187,7 @@ describe('list-suggestions', () => {
       detectedStatus: 'DECIDED' as const, confidence: 0.876, state: 'NEW' as const, createdAt: '2026-12-01T00:00:00Z',
     })));
     const out: any = await listSuggestionsAction({ limit: '3' }, user);
-    expect(svc.listSuggestions).toHaveBeenCalledWith('NEW');
+    expect(svc.listSuggestions).toHaveBeenCalledWith('NEW', 'acc-1');
     expect(out.total).toBe(30);
     expect(out.suggestions).toHaveLength(3);
     expect(out.suggestions[0].confidence).toBe(0.88);

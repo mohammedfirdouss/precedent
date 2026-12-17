@@ -48,8 +48,3 @@ export async function getSuggestion(id: number): Promise<Suggestion | null> {
 export async function setSuggestionState(id: number, state: Suggestion['state']): Promise<void> {
   await exec('UPDATE suggestions SET state = ? WHERE id = ?', state, id);
 }
-
-export async function countOpenSuggestions(): Promise<number> {
-  const [r] = await query<{ n: number }>("SELECT COUNT(*) AS n FROM suggestions WHERE state = 'NEW'");
-  return Number(r?.n ?? 0);
-}

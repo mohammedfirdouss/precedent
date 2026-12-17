@@ -1,5 +1,6 @@
-// Jira REST via api.asApp(). adfToText is pure and tested.
+// Jira REST. Issues are read as the user; comment harvesting runs as the app. adfToText is pure and tested.
 import api, { route } from '@forge/api';
+import { issueNotFound, needsConsent } from '../errors';
 
 export interface IssueInfo {
   id: string;
@@ -23,8 +24,8 @@ type Adf = { type?: string; text?: string; content?: Adf[]; attrs?: Record<strin
 
 const BLOCKS = new Set(['paragraph', 'heading', 'blockquote', 'listItem', 'codeBlock', 'rule', 'panel', 'tableRow', 'decisionItem', 'taskItem', 'mediaSingle']);
 
-/** Atlassian Document Format to plain text. Accepts a plain string too. Never throws. */
-export function adfToText(node: unknown): string {
+/** Atlassian Document Format to plain text. Accepts a plain string too. Never throws. `hideMentions` drops people's names. */
+export function adfToText(node: unknown, hideMentions = false): string {
   if (typeof node === 'string') return node;
   const out: string[] = [];
   const walk = (n: Adf | undefined, depth: number) => {
@@ -32,7 +33,7 @@ export function adfToText(node: unknown): string {
     switch (n.type) {
       case 'text': out.push(typeof n.text === 'string' ? n.text : ''); return;
       case 'hardBreak': out.push('\n'); return;
-      case 'mention': out.push(String(n.attrs?.text ?? '@user')); return;
+      case 'mention': out.push(hideMentions ? '@user' : String(n.attrs?.text ?? '@user')); return;
       case 'emoji': out.push(String(n.attrs?.text ?? n.attrs?.shortName ?? '')); return;
       case 'inlineCard': out.push(String(n.attrs?.url ?? '')); return;
       case 'status': out.push(String(n.attrs?.text ?? '')); return;
@@ -74,8 +75,10 @@ export async function issueUrl(key: string): Promise<string | null> {
   return b ? `${b}/browse/${key}` : null;
 }
 
+/** Reads the issue as the invoking user, so Jira answers 404 for hidden and missing issues alike. */
 export async function getIssue(issueKey: string): Promise<IssueInfo> {
-  const res = await api.asApp().requestJira(route`/rest/api/3/issue/${issueKey}?fields=summary,description,labels,components,issuelinks`);
+  const res = await api.asUser().requestJira(route`/rest/api/3/issue/${issueKey}?fields=summary,description,labels,components,issuelinks`);
+  if (res.status === 404) throw issueNotFound(issueKey);
   const j = await getJson<{ id: string; key: string; fields: any }>(res, `issue ${issueKey}`);
   const f = j.fields ?? {};
   const linkedKeys: string[] = (f.issuelinks ?? [])
@@ -93,7 +96,7 @@ export async function getIssue(issueKey: string): Promise<IssueInfo> {
   };
 }
 
-/** All comments on an issue, paged, capped. */
+/** All comments on an issue, paged, capped. Mentions lose their names because excerpts of these are stored. */
 export async function getComments(issueKey: string, cap = 500): Promise<CommentInfo[]> {
   const out: CommentInfo[] = [];
   let startAt = 0;
@@ -102,12 +105,61 @@ export async function getComments(issueKey: string, cap = 500): Promise<CommentI
     const j = await getJson<{ comments?: any[]; total?: number }>(res, `comments ${issueKey}`);
     const page = j.comments ?? [];
     for (const c of page) {
-      out.push({ id: String(c.id), authorAccountId: c.author?.accountId ?? null, body: adfToText(c.body), created: String(c.created ?? '') });
+      out.push({ id: String(c.id), authorAccountId: c.author?.accountId ?? null, body: adfToText(c.body, true), created: String(c.created ?? '') });
     }
     startAt += page.length;
     if (!page.length || startAt >= (j.total ?? 0)) break;
   }
   return out.slice(0, cap);
+}
+
+/** Which of these issue ids the user may browse. Runs as the user, like Forge's own authorize(). Throws if Jira cannot say. */
+async function browsableIds(accountId: string, ids: string[]): Promise<Set<string>> {
+  if (!ids.length) return new Set();
+  const res = await api.asUser().requestJira(route`/rest/api/3/permissions/check`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+    body: JSON.stringify({ accountId, projectPermissions: [{ permissions: ['BROWSE_PROJECTS'], issues: ids.map(Number) }] }),
+  });
+  const j = await getJson<{ projectPermissions?: { permission: string; issues?: (number | string)[] }[] }>(res, 'permission check');
+  return new Set((j.projectPermissions ?? []).filter((p) => p.permission === 'BROWSE_PROJECTS').flatMap((p) => (p.issues ?? []).map(String)));
+}
+
+async function issueIds(keys: string[]): Promise<Map<string, string>> {
+  const res = await api.asApp().requestJira(route`/rest/api/3/issue/bulkfetch`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+    body: JSON.stringify({ issueIdsOrKeys: keys, fields: ['summary'] }),
+  });
+  const issues = (await getJson<{ issues?: { id: string; key: string }[] }>(res, 'issue lookup')).issues ?? [];
+  const wanted = new Set(keys);
+  const out = new Map(issues.filter((x) => wanted.has(x.key)).map((x) => [x.key, String(x.id)]));
+  // A moved issue comes back under its new key, so ask for the old key by itself to pair them up.
+  if (issues.length > out.size) {
+    await Promise.all(keys.filter((k) => !out.has(k)).map(async (k) => {
+      const one = await api.asApp().requestJira(route`/rest/api/3/issue/${k}?fields=summary`);
+      if (one.ok) out.set(k, String(((await one.json()) as { id: string }).id));
+    }));
+  }
+  return out;
+}
+
+/** The subset of issue keys the invoking user may browse. Unknown users, missing issues and failed lookups count as hidden. */
+export async function browsableKeys(accountId: string | undefined, keys: string[]): Promise<Set<string>> {
+  const out = new Set<string>();
+  const uniq = [...new Set(keys)];
+  if (!accountId) return out;
+  for (let i = 0; i < uniq.length; i += 100) {
+    try {
+      const ids = await issueIds(uniq.slice(i, i + 100));
+      const ok = await browsableIds(accountId, [...new Set(ids.values())]);
+      for (const [key, id] of ids) if (ok.has(id)) out.add(key);
+    } catch (e) {
+      if (needsConsent(e)) throw e;
+      console.warn(`[jira] permission lookup failed, hiding ${Math.min(100, uniq.length - i)} issue(s): ${e instanceof Error ? e.message : String(e)}`);
+    }
+  }
+  return out;
 }
 
 /** Issue keys matching a JQL query (enhanced search endpoint), capped. */

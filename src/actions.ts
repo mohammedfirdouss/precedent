@@ -8,6 +8,7 @@ import {
   searchDecisions,
   whoKnows,
 } from './services';
+import { needsConsent, NotFoundError } from './errors';
 import type { Decision, DecisionStatus, Person, RankedDecision } from './types';
 
 type Payload = Record<string, unknown> & { context?: InvocationContext };
@@ -136,7 +137,8 @@ function action(name: string, run: (payload: Payload, context: Context) => Promi
     try {
       return { ok: true, ...(await run(p, context as Context)) };
     } catch (err) {
-      if (err instanceof InputError) return { ok: false, error: err.message };
+      if (err instanceof InputError || err instanceof NotFoundError) return { ok: false, error: err.message };
+      if (needsConsent(err)) throw err;
       console.error(`[precedent] ${name} failed`, err);
       return {
         ok: false,
@@ -151,7 +153,7 @@ export const checkPrecedentAction = action('check-precedent', async (payload, co
   if (!issueKey) {
     throw new InputError('No work item key found. Ask the user which work item to check (for example ENG-42), or use search-decisions with a topic instead.');
   }
-  const brief = await checkPrecedent(issueKey, detectVia(payload, context));
+  const brief = await checkPrecedent(issueKey, detectVia(payload, context), context?.accountId);
   const conflictIds = new Set(brief.conflicts.map((c) => c.decision.id));
   return {
     issueKey: brief.issueKey,
@@ -189,11 +191,11 @@ export const getDecisionAction = action('get-decision', async (payload) => {
   return { found: true, decision: compactDecision(decision, true) };
 });
 
-export const whoKnowsAction = action('who-knows', async (payload) => {
+export const whoKnowsAction = action('who-knows', async (payload, context) => {
   const raw = text(payload.topic, 200);
   const topic = parseIssueKey(raw) === raw.toUpperCase() ? raw.toUpperCase() : raw || contextIssueKey(payload);
   if (!topic) throw new InputError('A topic or work item key is required, for example "billing retries" or ENG-42.');
-  const people = await whoKnows(topic);
+  const people = await whoKnows(topic, context?.accountId);
   return {
     topic,
     count: people.length,
@@ -202,9 +204,9 @@ export const whoKnowsAction = action('who-knows', async (payload) => {
   };
 });
 
-export const listSuggestionsAction = action('list-suggestions', async (payload) => {
+export const listSuggestionsAction = action('list-suggestions', async (payload, context) => {
   const limit = parseLimit(payload.limit, 10, 25);
-  const suggestions = await listSuggestions('NEW');
+  const suggestions = await listSuggestions('NEW', context?.accountId);
   return {
     total: suggestions.length,
     suggestions: suggestions.slice(0, limit).map((s) => ({

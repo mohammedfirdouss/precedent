@@ -4,7 +4,7 @@ const STOPWORDS = new Set(
   `a about above after again against all also am an and any are aren't as at be because been before being
   below between both but by can can't cannot could couldn't did didn't do does doesn't doing don't down during
   each etc few for from further get got had hadn't has hasn't have haven't having he her here hers herself him
-  himself his how i if in into is isn't it it's its itself just let let's lets me more most mustn't my myself
+  himself his how i if in instead into is isn't it it's its itself just let let's lets me more most mustn't my myself
   need needs no nor not now of off on once only or other ought our ours ourselves out over own per please same
   shall she should shouldn't so some such than that that's the their theirs them themselves then there these
   they this those through to too under until up upon us very via was wasn't we were weren't what when where

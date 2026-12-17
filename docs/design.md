@@ -130,19 +130,19 @@ export interface Stats { total: number; byStatus: Record<DecisionStatus, number>
 
 ## Service API (`src/services.ts`)
 ```ts
-checkPrecedent(issueKey: string, via: 'PANEL'|'AGENT'|'MCP'|'AUTOMATION'): Promise<PrecedentBrief>
+checkPrecedent(issueKey: string, via: 'PANEL'|'AGENT'|'MCP'|'AUTOMATION', accountId): Promise<PrecedentBrief>  // throws if the user cannot open the issue
 searchDecisions(query: string, opts?: { status?: DecisionStatus; tag?: string; limit?: number }): Promise<RankedDecision[]>
 getDecision(id: number): Promise<Decision | null>
 recordDecision(input: DecisionInput, actorAccountId: string): Promise<Decision>   // also syncs to TWG connector (best effort)
 updateDecisionStatus(id: number, status: DecisionStatus, supersededBy?: number|null): Promise<Decision>
-whoKnows(topicOrIssueKey: string): Promise<Person[]>
+whoKnows(topicOrIssueKey: string, accountId): Promise<Person[]>
 listDecisions(opts: { q?: string; status?: DecisionStatus; tag?: string; offset?: number; limit?: number }): Promise<{ items: Decision[]; total: number }>
-listSuggestions(state?: 'NEW'): Promise<Suggestion[]>
+listSuggestions(state, accountId): Promise<Suggestion[]>  // only those on issues the user can open
 acceptSuggestion(id: number, edits: Partial<DecisionInput>, actor: string): Promise<Decision>
-dismissSuggestion(id: number): Promise<void>
+dismissSuggestion(id: number, accountId): Promise<void>
 harvestIssue(issueKey: string): Promise<number>     // scan comments, insert suggestions; returns count
-backfill(jql?: string, maxIssues?: number): Promise<{ scanned: number; suggestions: number }>
-getStats(): Promise<Stats>
+backfill(accountId, maxIssues?: number): Promise<{ scanned: number; suggestions: number }>
+getStats(accountId): Promise<Stats>
 getSettings(): Promise<{ harvestEnabled: boolean; graphConnected: boolean; lastSync?: string }>
 setSettings(s: { harvestEnabled?: boolean }): Promise<void>
 seedDemo(): Promise<{ decisions: number; suggestions: number }>  // realistic demo dataset for judges/video
@@ -160,7 +160,7 @@ seedDemo(): Promise<{ decisions: number; suggestions: number }>  // realistic de
 | `listSuggestions` | `{}` | `Suggestion[]` |
 | `acceptSuggestion` | `{ id, edits }` | `Decision` |
 | `dismissSuggestion` | `{ id }` | `{ ok: true }` |
-| `backfill` | `{ jql? }` | `{ scanned, suggestions }` |
+| `backfill` | `{}` | `{ scanned, suggestions }` |
 | `getSettings` / `setSettings` | `{}` / `{ harvestEnabled }` | settings |
 | `seedDemo` | `{}` | counts |
 | `whoKnows` | `{ topic }` | `Person[]` |

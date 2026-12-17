@@ -1,18 +1,22 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { issueNotFound } from '../src/errors';
 import type { Decision, Suggestion } from '../src/types';
 
 // In-memory stand-ins for the SQL layer and Forge APIs.
-const db = vi.hoisted(() => ({ decisions: [] as any[], suggestions: [] as any[], checks: [] as any[] }));
+const db = vi.hoisted(() => ({ decisions: [] as any[], suggestions: [] as any[], checks: [] as any[], hidden: new Set<string>() }));
 
 vi.mock('@forge/api', () => ({ default: { asApp: () => ({}) }, route: () => '' }));
 vi.mock('@forge/kvs', () => { const m = new Map(); return { kvs: { get: async (k: string) => m.get(k), set: async (k: string, v: unknown) => void m.set(k, v) } }; });
+const getPeopleForIssues = vi.hoisted(() => vi.fn(async (_keys: string[]) => [] as any[]));
+vi.mock('../src/integrations/twg', () => ({ getPeopleForIssues, getIssueGraphContext: async () => ({ relatedWork: [], goals: [], people: [] }) }));
 vi.mock('../src/db/migrate', () => ({ runMigrations: async () => [] }));
 vi.mock('../src/integrations/jira', () => ({
-  getIssue: async (key: string) => ({ id: '1', key, summary: 'Add SAML SSO for Acme', description: 'Enterprise tenant needs SAML.', labels: ['sso'], components: [], linkedKeys: [], url: null }),
+  getIssue: async (key: string) => { if (db.hidden.has(key)) throw issueNotFound(key); return { id: '1', key, summary: 'Add SAML SSO for Acme', description: 'Enterprise tenant needs SAML.', labels: ['sso'], components: [], linkedKeys: [], url: null }; },
   getComments: async () => [
     { id: 'c1', authorAccountId: 'u-2', body: 'We decided to use OIDC for SSO.', created: '2026-12-01T00:00:00Z' },
     { id: 'c2', authorAccountId: 'u-3', body: 'Should we decide on SAML?', created: '2026-12-01T00:00:00Z' },
   ],
+  browsableKeys: async (who: string | undefined, keys: string[]) => new Set(who && who !== 'outsider' ? keys.filter((k) => !db.hidden.has(k)) : []),
   getDisplayNames: async () => ({}),
   issueUrl: async (k: string) => `https://site/browse/${k}`,
   searchIssueKeys: async () => ['NWP-1', 'NWP-2'],
@@ -30,7 +34,6 @@ vi.mock('../src/db/suggestions', () => ({
   listSuggestionRows: async (state?: string) => db.suggestions.filter((s) => !state || s.state === state),
   getSuggestion: async (id: number) => db.suggestions.find((s) => s.id === id) ?? null,
   setSuggestionState: async (id: number, state: string) => { db.suggestions.find((s) => s.id === id).state = state; },
-  countOpenSuggestions: async () => db.suggestions.filter((s) => s.state === 'NEW').length,
 }));
 vi.mock('../src/db/decisions', async () => {
   const STATUSES = ['DECIDED', 'REJECTED', 'SUPERSEDED', 'PROPOSED'];
@@ -59,7 +62,7 @@ const { resolverHandler } = await import('../src/resolvers');
 const call = (name: string, payload: unknown, context: object = {}) =>
   resolverHandler({ call: { functionKey: name, payload }, context } as any, { principal: { accountId: 'me' } });
 
-beforeEach(() => { db.decisions.length = 0; db.suggestions.length = 0; db.checks.length = 0; });
+beforeEach(() => { db.decisions.length = 0; db.suggestions.length = 0; db.checks.length = 0; db.hidden.clear(); });
 
 describe('services', () => {
   it('seedDemo is idempotent and links superseded decisions', async () => {
@@ -74,7 +77,7 @@ describe('services', () => {
 
   it('checkPrecedent flags the seeded SAML rejection and records the check', async () => {
     await svc.seedDemo();
-    const b = await svc.checkPrecedent('NWP-300', 'PANEL');
+    const b = await svc.checkPrecedent('NWP-300', 'PANEL', 'me');
     expect(b.verdict).toBe('CONFLICT');
     expect(b.people.map((p) => p.displayName)).toContain('Sofia Mendes');
     expect(db.checks).toHaveLength(1);
@@ -84,7 +87,7 @@ describe('services', () => {
   it('harvestIssue inserts once per comment and skips questions', async () => {
     expect(await svc.harvestIssue('NWP-9')).toBe(1);
     expect(await svc.harvestIssue('NWP-9')).toBe(0);
-    expect((await svc.backfill()).scanned).toBe(2);
+    expect((await svc.backfill('me')).scanned).toBe(2);
   });
 
   it('acceptSuggestion defaults owner to the actor and marks it accepted', async () => {
@@ -99,10 +102,59 @@ describe('services', () => {
 
   it('getStats fills every status', async () => {
     await svc.seedDemo();
-    const s = await svc.getStats();
+    const s = await svc.getStats('me');
     expect(s.total).toBe(db.decisions.length);
     expect(Object.keys(s.byStatus).sort()).toEqual(['DECIDED', 'PROPOSED', 'REJECTED', 'SUPERSEDED']);
     expect(s.openSuggestions).toBe(4);
+  });
+});
+
+describe('Jira permissions', () => {
+  it('refuses to check a work item the user cannot open, and logs nothing', async () => {
+    await svc.seedDemo();
+    db.hidden.add('SEC-1');
+    await expect(svc.checkPrecedent('SEC-1', 'MCP', 'me')).rejects.toThrow(/does not exist or you do not have permission/);
+    await expect(svc.checkPrecedent('NWP-300', 'MCP', undefined)).rejects.toThrow(/does not exist or you do not have permission/);
+    await expect(svc.whoKnows('SEC-1', 'me')).rejects.toThrow(/does not exist/);
+    expect(db.checks).toHaveLength(0);
+  });
+
+  it('hides suggestions, and the inbox count, from users who cannot open the work item', async () => {
+    await svc.harvestIssue('SEC-1');
+    await svc.harvestIssue('NWP-9');
+    db.hidden.add('SEC-1');
+    expect((await svc.listSuggestions('NEW', 'me')).map((s) => s.issueKey)).toEqual(['NWP-9']);
+    expect((await svc.getStats('me')).openSuggestions).toBe(1);
+    expect(await svc.listSuggestions('NEW', 'outsider')).toEqual([]);
+    expect(await svc.listSuggestions('NEW', undefined)).toEqual([]);
+  });
+
+  it('will not accept or dismiss a hidden suggestion by id', async () => {
+    await svc.harvestIssue('SEC-1');
+    db.hidden.add('SEC-1');
+    await expect(svc.acceptSuggestion(1, {}, 'me')).rejects.toThrow('Suggestion 1 not found');
+    await expect(svc.dismissSuggestion(1, 'me')).rejects.toThrow('Suggestion 1 not found');
+    expect(db.suggestions[0].state).toBe('NEW');
+    expect(db.decisions).toHaveLength(0);
+  });
+
+  it('reports backfill counts only for work items the user can open', async () => {
+    db.hidden.add('NWP-2');
+    expect(await svc.backfill('me')).toEqual({ scanned: 1, suggestions: 1 });
+    expect(db.suggestions).toHaveLength(2);
+    expect(await svc.backfill(undefined)).toEqual({ scanned: 0, suggestions: 0 });
+  });
+
+  it('shows demo suggestions to everyone', async () => {
+    await svc.seedDemo();
+    expect(await svc.listSuggestions('NEW', 'outsider')).toHaveLength(4);
+  });
+
+  it('looks up people only on source work items the user can open', async () => {
+    for (const k of ['SEC-1', 'NWP-9']) await svc.recordDecision({ title: 'Kafka for events', statement: 'Use Kafka', sourceKey: k }, 'me');
+    db.hidden.add('SEC-1');
+    await svc.whoKnows('kafka', 'me');
+    expect(getPeopleForIssues).toHaveBeenLastCalledWith(['NWP-9']);
   });
 });
 
