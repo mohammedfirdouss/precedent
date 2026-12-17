@@ -1,5 +1,6 @@
 // Rovo action and MCP tool handlers. Inputs come from an LLM, so every handler parses them here
-// and trusts only `context.accountId` for identity.
+// and trusts only the platform's context and runtime for identity, never the payload.
+import { __getRuntime } from '@forge/api';
 import {
   checkPrecedent,
   getDecision,
@@ -18,7 +19,7 @@ interface InvocationContext {
   jira?: { url?: string; issueKey?: unknown; projectKey?: string };
   [k: string]: unknown;
 }
-type Context = { accountId?: string; [k: string]: unknown } | undefined;
+type Context = { accountId?: string; principal?: { accountId?: string }; [k: string]: unknown } | undefined;
 type Via = 'AGENT' | 'MCP' | 'AUTOMATION';
 
 const MAX_MARKDOWN = 2500;
@@ -31,6 +32,13 @@ const STATUS_ALIASES: Record<string, DecisionStatus> = {
 };
 
 class InputError extends Error {}
+
+/** The invoking user. Forge documents `principal.accountId` for functions and `accountId` for Rovo actions. */
+export function callerId(context: Context): string | undefined {
+  const id = context?.principal?.accountId ?? context?.accountId;
+  if (typeof id === 'string' && id) return id;
+  try { return __getRuntime().aaid || undefined; } catch { return undefined; }
+}
 
 export function parseIssueKey(raw: unknown): string | null {
   if (typeof raw !== 'string') return null;
@@ -153,7 +161,7 @@ export const checkPrecedentAction = action('check-precedent', async (payload, co
   if (!issueKey) {
     throw new InputError('No work item key found. Ask the user which work item to check (for example ENG-42), or use search-decisions with a topic instead.');
   }
-  const brief = await checkPrecedent(issueKey, detectVia(payload, context), context?.accountId);
+  const brief = await checkPrecedent(issueKey, detectVia(payload, context), callerId(context));
   const conflictIds = new Set(brief.conflicts.map((c) => c.decision.id));
   return {
     issueKey: brief.issueKey,
@@ -195,7 +203,7 @@ export const whoKnowsAction = action('who-knows', async (payload, context) => {
   const raw = text(payload.topic, 200);
   const topic = parseIssueKey(raw) === raw.toUpperCase() ? raw.toUpperCase() : raw || contextIssueKey(payload);
   if (!topic) throw new InputError('A topic or work item key is required, for example "billing retries" or ENG-42.');
-  const people = await whoKnows(topic, context?.accountId);
+  const people = await whoKnows(topic, callerId(context));
   return {
     topic,
     count: people.length,
@@ -206,7 +214,7 @@ export const whoKnowsAction = action('who-knows', async (payload, context) => {
 
 export const listSuggestionsAction = action('list-suggestions', async (payload, context) => {
   const limit = parseLimit(payload.limit, 10, 25);
-  const suggestions = await listSuggestions('NEW', context?.accountId);
+  const suggestions = await listSuggestions('NEW', callerId(context));
   return {
     total: suggestions.length,
     suggestions: suggestions.slice(0, limit).map((s) => ({
@@ -225,7 +233,7 @@ export const listSuggestionsAction = action('list-suggestions', async (payload, 
 const RECORDABLE: DecisionStatus[] = ['DECIDED', 'REJECTED', 'PROPOSED'];
 
 export const recordDecisionAction = action('record-decision', async (payload, context) => {
-  const accountId = typeof context?.accountId === 'string' ? context.accountId : '';
+  const accountId = callerId(context);
   if (!accountId) throw new InputError('Recording a decision needs a signed-in Atlassian user. Ask the user to record it from the Precedent panel in Jira.');
   const title = text(payload.title, 255);
   const statement = text(payload.statement, 4000);

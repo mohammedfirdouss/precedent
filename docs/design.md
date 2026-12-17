@@ -189,6 +189,6 @@ seedDemo(): Promise<{ decisions: number; suggestions: number }>  // realistic de
 
 ## Constraints
 - No calls to external LLMs and no `@forge/llm`. Rovo does the reasoning; Precedent supplies the context.
-- Every function except the TWG reads and the connector uses `api.asApp()`. Never authorise from action inputs; use `context.accountId`.
+- Checked issues, permission checks and TWG reads run as the user (`api.asUser()`). Other Jira calls use `api.asApp()`, so filter anything they return with `browsableKeys`. Never authorise from action inputs; use `callerId(context)`.
 - UI Kit components only, and no Custom UI.
 - Commits are short and precise, with no attribution trailers.

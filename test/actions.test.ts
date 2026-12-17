@@ -1,6 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Decision, PrecedentBrief, RankedDecision } from '../src/types';
 
+const runtime = vi.hoisted(() => ({ aaid: undefined as string | undefined }));
+vi.mock('@forge/api', () => ({ __getRuntime: () => runtime }));
 vi.mock('../src/services', () => ({
   checkPrecedent: vi.fn(),
   searchDecisions: vi.fn(),
@@ -12,6 +14,7 @@ vi.mock('../src/services', () => ({
 
 import * as services from '../src/services';
 import {
+  callerId,
   checkPrecedentAction,
   detectVia,
   getDecisionAction,
@@ -38,6 +41,20 @@ const decision = (over: Partial<Decision> = {}): Decision => ({
 const ranked = (d: Decision, conflict = false): RankedDecision => ({ decision: d, score: 1.234, matchedTerms: ['postgres'], conflict, reason: conflict ? 'Decided against' : 'Shares terms' });
 
 beforeEach(() => vi.resetAllMocks());
+
+describe('caller identity', () => {
+  it('reads the platform context, then the runtime, and never the payload', async () => {
+    expect(callerId({ principal: { accountId: 'p' } })).toBe('p');
+    expect(callerId({ accountId: 'c' })).toBe('c');
+    expect(callerId({})).toBeUndefined();
+    runtime.aaid = 'r';
+    expect(callerId(undefined)).toBe('r');
+    runtime.aaid = undefined;
+    const out: any = await recordDecisionAction({ title: 'x', statement: 'y', accountId: 'evil', context: { accountId: 'evil', principal: { accountId: 'evil' } } }, {});
+    expect(out.ok).toBe(false);
+    expect(svc.recordDecision).not.toHaveBeenCalled();
+  });
+});
 
 describe('input parsing', () => {
   it('normalises issue keys from text, urls and lowercase', () => {
