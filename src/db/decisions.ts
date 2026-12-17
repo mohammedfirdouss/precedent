@@ -13,8 +13,8 @@ export interface DecisionRow {
 
 export function normalizeTags(tags: unknown): string[] {
   const list = Array.isArray(tags) ? tags : typeof tags === 'string' ? tags.split(',') : [];
-  const out = list.map((t) => String(t).trim().toLowerCase().replace(/^#/, '').replace(/[,\s]+/g, '-')).filter(Boolean);
-  return [...new Set(out)].slice(0, 20);
+  const out = list.map((t) => String(t).trim().toLowerCase().replace(/^#/, '').replace(/[,\s]+/g, '-').slice(0, 40)).filter(Boolean);
+  return [...new Set(out)].slice(0, 12); // fits the 512-character column
 }
 
 export function rowToDecision(r: DecisionRow): Decision {
@@ -43,7 +43,7 @@ const COLS = 'id, title, statement, rationale, status, tags, owner_account_id, s
  * Decision ids are user-facing ("DEC-7"), so assign them sequentially and retry on a rare collision.
  */
 export async function insertDecision(input: DecisionInput, actor: string | null, createdAt?: Date): Promise<Decision> {
-  const now = toSqlDate(createdAt ?? new Date());
+  const now = toSqlDate();
   for (let attempt = 0; ; attempt++) {
     const [{ next }] = await query<{ next: number | string }>('SELECT COALESCE(MAX(id), 0) + 1 AS next FROM decisions');
     const id = Number(next);
@@ -53,7 +53,7 @@ export async function insertDecision(input: DecisionInput, actor: string | null,
          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         id, input.title, input.statement, input.rationale ?? '', input.status ?? 'DECIDED', normalizeTags(input.tags).join(','),
         input.ownerAccountId ?? actor ?? null, input.sourceType ?? 'MANUAL', input.sourceKey ?? null, input.sourceUrl ?? null,
-        actor, now, now,
+        actor, createdAt ? toSqlDate(createdAt) : now, now,
       );
     } catch (e) {
       if (attempt < 3 && /duplicate|1062/i.test(JSON.stringify((e as { context?: unknown })?.context ?? '') + String(e))) continue;

@@ -13,9 +13,6 @@ const STOPWORDS = new Set(
   updates change changes create creates allow allows handle handles set want wants able fix fixes`.split(/\s+/).filter(Boolean),
 );
 
-// Words whose negating meaning matters to conflict detection; never dropped as stopwords there.
-export const NEGATIONS = new Set(['no', 'not', 'never', "don't", 'dont', "won't", 'wont', 'avoid', 'without', 'against', 'instead', 'reject', 'rejected']);
-
 // Canonical names so "PostgreSQL" and "postgres" meet in the index.
 const ALIASES: Record<string, string> = {
   postgresql: 'postgres', pg: 'postgres', psql: 'postgres',
@@ -68,7 +65,7 @@ export function words(text: unknown): string[] {
   for (const r of raw) {
     const aliased = ALIASES[r];
     if (aliased) { out.push(aliased); continue; }
-    if (r.includes('-') && !ALIASES[r]) out.push(...r.split('-').filter(Boolean));
+    if (r.includes('-')) out.push(...r.split('-').filter(Boolean));
     else out.push(r);
   }
   return out;
@@ -91,10 +88,6 @@ export function terms(text: unknown): string[] {
   const out = [...toks];
   for (let i = 0; i + 1 < toks.length; i++) out.push(`${toks[i]}_${toks[i + 1]}`);
   return out;
-}
-
-export function isStopword(w: string): boolean {
-  return STOPWORDS.has(w.toLowerCase());
 }
 
 /** Map each content token back to a readable word from the text ("enterpris" -> "enterprise"), for display. */

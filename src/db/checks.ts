@@ -1,4 +1,4 @@
-// Audit of precedent checks; feeds the "re-litigation saves" stat.
+// Audit of precedent checks; feeds the "Conflicts caught early" stat.
 import { exec, query, toSqlDate } from './migrate';
 
 export type Via = 'PANEL' | 'AGENT' | 'MCP' | 'AUTOMATION';

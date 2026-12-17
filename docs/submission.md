@@ -3,7 +3,7 @@
 Paste each section into the matching Devpost field. Fill in the two links once they exist.
 
 - **Category:** Apps for Software Teams
-- **Bonus categories:** Rovo agents · Forge MCP server · Teamwork Graph (add Marketplace only if the app gets listed)
+- **Bonus categories:** Rovo agents · Forge MCP server · Teamwork Graph
 - **Installation link:** _copy from developer console → precedent → Distribution → Installation link (Sharing with anyone is on)_
 - **Demo video:** _TODO: YouTube link, public, under 5 minutes_
 - **Repository:** https://github.com/mohammedfirdouss/precedent (public)
@@ -18,7 +18,7 @@ On many software teams, the same arguments keep coming back. Someone opens a tic
 
 ## What it does
 
-Precedent keeps a list of your team's decisions inside Jira: what was decided, why, who owns it, and which ticket it came from. Every work item gets a panel that compares the ticket with that list. It shows:
+Precedent keeps a list of your team's decisions inside Jira: what was decided, why, who owns it, and which ticket it came from. Every work item has a panel that compares the ticket with that list. It shows:
 
 - whether the work goes against an earlier decision, and the reason
 - related decisions, best match first
@@ -50,7 +50,7 @@ Precedent also reads Jira comments for phrases like "we decided" and suggests th
   - one on new comments finds decisions in what people write
   - one runs hourly to keep the graph copy in sync
 - **No paid AI calls.** Precedent's code does the matching and Rovo writes the answers. Nothing leaves Atlassian, so the app qualifies for Runs on Atlassian.
-- **Tests:** 127 automated tests, including a hand-labelled set of comments for the decision finder (precision 1.0, recall 0.89 on held-out comments).
+- **Tests:** 130 automated tests, including a hand-labelled set of comments for the decision finder (precision 1.0, recall 0.89 on held-out comments).
 
 ## Challenges
 

@@ -70,7 +70,7 @@ A work item asking for a GraphQL endpoint was moved to In Progress. Seconds late
 
 ```bash
 npm install
-npm test           # 127 tests: matching, conflict rules, Jira permissions, comment detection, actions, Teamwork Graph mapping
+npm test           # 130 tests: matching, conflict rules, Jira permissions, comment detection, actions, Teamwork Graph mapping
 npm run typecheck
 forge deploy -e development && forge install --site <site>.atlassian.net --product jira
 ```

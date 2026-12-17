@@ -77,7 +77,7 @@ const Backfill = ({ onDone }: { onDone: () => void }) => {
   };
   return (
     <Stack space="space.100">
-      <Text>Look through comments on work items updated in the last 90 days and suggest the decisions hidden in them.</Text>
+      <Text>Look through comments on the 50 most recently updated work items from the last 90 days and suggest the decisions hidden in them.</Text>
       <Box><LoadingButton isLoading={busy} onClick={run}>Scan last 90 days</LoadingButton></Box>
       {result && <SectionMessage appearance={result.appearance}><Text>{result.text}</Text></SectionMessage>}
     </Stack>
@@ -129,7 +129,7 @@ export const SettingsTab = ({ localId, onChanged }: { localId?: string; onChange
             <Text><Text as="strong">In your editor.</Text> Add the MCP server <Code>{mcpUrl}</Code> to Claude Code, Cursor or Rovo Studio, then sign in with your Atlassian account.</Text>
           </ListItem>
           <ListItem>
-            <Text><Text as="strong">With automation.</Text> Create a Jira rule that runs when a work item is assigned or labelled <Code>precedent-check</Code>, asks the Precedent agent to check it, and posts the reply as a comment.</Text>
+            <Text><Text as="strong">With automation.</Text> Create a Jira rule that runs when a work item moves to In Progress, asks the Precedent agent to check it, and posts the reply as a comment.</Text>
           </ListItem>
         </List>
       </Section>

@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import {
-  Box, Button, Heading, Inline, Link, Lozenge, SectionMessage, Stack, Text, User, xcss,
+  Box, Button, Heading, Inline, Link, Lozenge, SectionMessage, Stack, Text, xcss,
 } from '@forge/react';
 import type { Goal, Person, PrecedentBrief, RankedDecision, RelatedWork } from '../../types';
 import { DecisionMeta, decisionRef, issueUrl, PersonName, StatusLozenge, TagList } from './decision-bits';
@@ -66,16 +66,16 @@ const quote = xcss({
 });
 
 // Absolute score bands (scores are 0..1 from core/rank): relative bands made a weak top hit look "strong".
-function relevance(score: number, _top: number): { label: string; appearance: 'success' | 'inprogress' | 'default' } {
+function relevance(score: number): { label: string; appearance: 'success' | 'inprogress' | 'default' } {
   if (score >= 0.6) return { label: 'Strong match', appearance: 'success' };
   if (score >= 0.35) return { label: 'Possible match', appearance: 'inprogress' };
   return { label: 'Loose match', appearance: 'default' };
 }
 
-export const RelatedDecision = ({ match, topScore, siteUrl }: { match: RankedDecision; topScore: number; siteUrl?: string }) => {
+export const RelatedDecision = ({ match, siteUrl }: { match: RankedDecision; siteUrl?: string }) => {
   const [open, setOpen] = useState(false);
   const d = match.decision;
-  const rel = relevance(match.score, topScore);
+  const rel = relevance(match.score);
   return (
     <Box xcss={row}>
       <Stack space="space.100">

@@ -1,4 +1,5 @@
 // The app's single migrationRunner. Run on install, hourly, and lazily on first use.
+import { getAppContext } from '@forge/api';
 import { migrationRunner, sql } from '@forge/sql';
 
 const runner = migrationRunner
@@ -74,17 +75,25 @@ export async function runMigrations(): Promise<void> {
   }
 }
 
-let ready: Promise<void> | null = null;
+/** Forge can serve several sites from one warm process, so readiness is kept per installation. */
+const ready = new Map<string, Promise<void>>();
 
-/** Run migrations once per invocation (warm containers reuse the result). Starts over after a failure. */
-export function ensureSchema(): Promise<void> {
-  if (!ready) {
-    ready = runMigrations().catch((e) => { ready = null; throw e; });
-  }
-  return ready;
+function installation(): string | null {
+  try { return String(getAppContext().installationAri) || null; } catch { return null; }
 }
 
-/** Parameterised query after the schema exists. */
+/** Set up this site's schema once per process. Starts over after a failure. */
+export function ensureSchema(): Promise<void> {
+  const site = installation();
+  if (!site) return runMigrations();
+  let p = ready.get(site);
+  if (!p) {
+    p = runMigrations().catch((e) => { ready.delete(site); throw e; });
+    ready.set(site, p);
+  }
+  return p;
+}
+
 /** Log the details @forge/sql keeps off the message (code, suggestion, context), then rethrow. */
 function logSqlError(where: string, text: string, e: unknown): never {
   const err = e as { code?: string; suggestion?: string; context?: unknown; migrationName?: string; cause?: unknown; message?: string };
@@ -96,17 +105,18 @@ function logSqlError(where: string, text: string, e: unknown): never {
   throw e;
 }
 
+/** Parameterised query after the schema exists. */
 export async function query<T>(text: string, ...params: unknown[]): Promise<T[]> {
   await ensureSchema().catch((e) => logSqlError('migrate', 'ensureSchema', e));
   const res = await sql.prepare<T>(text).bindParams(...params).execute().catch((e) => logSqlError('query', text, e));
   return (res.rows ?? []) as T[];
 }
 
-export async function exec(text: string, ...params: unknown[]): Promise<{ insertId: number; affectedRows: number }> {
+export async function exec(text: string, ...params: unknown[]): Promise<{ affectedRows: number }> {
   await ensureSchema().catch((e) => logSqlError('migrate', 'ensureSchema', e));
-  const res = await sql.prepare<{ insertId: number; affectedRows: number }>(text).bindParams(...params).execute().catch((e) => logSqlError('exec', text, e));
-  const rows = res.rows as unknown as { insertId?: number; affectedRows?: number };
-  return { insertId: Number(rows?.insertId ?? 0), affectedRows: Number(rows?.affectedRows ?? 0) };
+  const res = await sql.prepare<{ affectedRows: number }>(text).bindParams(...params).execute().catch((e) => logSqlError('exec', text, e));
+  const rows = res.rows as unknown as { affectedRows?: number };
+  return { affectedRows: Number(rows?.affectedRows ?? 0) };
 }
 
 /** JS Date -> MySQL DATETIME (UTC). */

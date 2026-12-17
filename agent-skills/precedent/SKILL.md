@@ -2,7 +2,7 @@
 name: precedent
 description: Check your Jira team's recorded decisions before implementing a ticket or making an architectural choice, using the Precedent MCP server. Use when starting work on a Jira work item (ENG-42), when about to pick a library, datastore, protocol or pattern, when a plan may contradict an earlier decision, or when the user asks what was decided, rejected or who owns a decision. Also offers to record new decisions made during the session.
 license: MIT
-compatibility: Needs the Precedent MCP server connected (https://mcp.atlassian.com/forge/<appId>) with its tools enabled by a site admin. Works in Claude Code, Cursor and other MCP clients.
+compatibility: Needs the Precedent MCP server connected (https://mcp.atlassian.com/forge/5eb1a33b-ecb9-464b-b86f-42cb971a834a) with its tools enabled by a site admin. Works in Claude Code, Cursor and other MCP clients.
 ---
 
 # Precedent: check before you build
@@ -57,7 +57,7 @@ Call `record-decision` only after the user says yes, and reply with the new DEC-
 ## Setup
 
 ```bash
-claude mcp add --transport http precedent https://mcp.atlassian.com/forge/<appId>
+claude mcp add --transport http precedent https://mcp.atlassian.com/forge/5eb1a33b-ecb9-464b-b86f-42cb971a834a
 ```
 
 Then run `/mcp` in Claude Code and finish the OAuth consent, choosing the Jira site where Precedent is installed. In Cursor, add the same URL as a remote MCP server in `mcp.json`. A site or org admin must first enable the tools in admin.atlassian.com under Apps, Sites, your site, Connected apps, Precedent, Tools.

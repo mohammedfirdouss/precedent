@@ -2,12 +2,15 @@
 import api, { getAppContext, route } from '@forge/api';
 import { kvs } from '@forge/kvs';
 import { graph, types } from '@forge/teamwork-graph';
+import { realSourceKey } from '../core/source';
 import * as services from '../services';
 import type { Decision } from '../types';
 
 const CONNECTION_KEY = 'twg:connectionId';
+/** Raise this when toDocument changes, so the next hourly sync sends every decision again. */
+const MAPPING_VERSION = 2;
 /** Watermark: every decision updated before this instant has been sent. Only full sweeps advance it. */
-const LAST_SYNC_KEY = 'twg:lastSync';
+const LAST_SYNC_KEY = `twg:lastSync:v${MAPPING_VERSION}`;
 const SET_OBJECTS_MAX = 100;
 const PAGE_SIZE = 100;
 const MAX_PAGES = 50;
@@ -26,6 +29,7 @@ export function toIso(ts: string): string {
 export const externalId = (id: number) => `precedent-dec-${id}`;
 
 export function decisionText(d: Decision): string {
+  const source = realSourceKey(d);
   return [
     `DEC-${d.id}: ${d.title}`,
     `Status: ${d.status}${d.supersededBy ? ` (superseded by DEC-${d.supersededBy})` : ''}`,
@@ -33,13 +37,14 @@ export function decisionText(d: Decision): string {
     d.rationale ? `Rationale: ${d.rationale}` : '',
     d.tags.length ? `Tags: ${d.tags.join(', ')}` : '',
     d.ownerAccountId ? `Owner: ${d.ownerAccountId}` : '',
-    d.sourceKey ? `Source work item: ${d.sourceKey}` : '',
+    source ? `Source work item: ${source}` : '',
   ].filter(Boolean).join('\n');
 }
 
 export function decisionUrl(d: Decision, links: DocumentLinks): string {
   if (d.sourceUrl) return d.sourceUrl;
-  if (d.sourceKey && links.siteUrl) return `${links.siteUrl}/browse/${encodeURIComponent(d.sourceKey)}`;
+  const source = realSourceKey(d);
+  if (source && links.siteUrl) return `${links.siteUrl}/browse/${encodeURIComponent(source)}`;
   return links.decisionLogUrl ?? links.siteUrl ?? `https://precedent.invalid/decisions/${d.id}`;
 }
 
@@ -47,18 +52,19 @@ export function decisionUrl(d: Decision, links: DocumentLinks): string {
 export function toDocument(d: Decision, links: DocumentLinks): types.DocumentObject {
   const updatedAt = toIso(d.updatedAt);
   const text = decisionText(d);
+  const source = realSourceKey(d);
   return {
     schemaVersion: '1.0',
     id: externalId(d.id),
-    updateSequenceNumber: Date.parse(updatedAt),
+    updateSequenceNumber: Date.parse(updatedAt) + MAPPING_VERSION,
     displayName: `DEC-${d.id}: ${d.title}`,
     description: `${d.status}: ${d.statement}`.slice(0, 255),
     url: decisionUrl(d, links),
     createdAt: toIso(d.createdAt),
     lastUpdatedAt: updatedAt,
     permissions: [{ accessControls: [{ principals: [{ type: 'EVERYONE' }] }] }],
-    ...(d.sourceKey
-      ? { associations: { lastUpdatedAt: updatedAt, set: [{ associationType: 'issueIdOrKeys', values: [d.sourceKey] }] } }
+    ...(source
+      ? { associations: { lastUpdatedAt: updatedAt, set: [{ associationType: 'issueIdOrKeys', values: [source] }] } }
       : {}),
     'atlassian:document': {
       type: { category: 'DOCUMENT', mimeType: 'text/plain' },

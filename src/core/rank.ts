@@ -1,5 +1,6 @@
 // BM25 ranking of decisions against an issue, plus explainable conflict detection. Pure.
 import type { Decision, PrecedentBrief, RankedDecision } from '../types';
+import { realSourceKey } from './source';
 import { surfaceWords, terms, tokenize, words } from './text';
 
 export interface IssueQuery {
@@ -214,9 +215,10 @@ export function rankDecisions(decisions: Decision[], q: IssueQuery, opts: RankOp
     let boost = 0;
     const tagHits = (x.d.tags ?? []).filter((t) => labels.has(norm(t)));
     if (tagHits.length) { boost += TAG_BOOST; why.push(`tag ${tagHits.map((t) => `#${t}`).join(', ')}`); }
-    if (x.d.sourceKey && linked.has(x.d.sourceKey.toUpperCase())) {
+    const source = realSourceKey(x.d);
+    if (source && linked.has(source.toUpperCase())) {
       boost += SOURCE_BOOST;
-      why.push(x.d.sourceKey.toUpperCase() === (q.key ?? '').toUpperCase() ? 'recorded on this issue' : `from linked issue ${x.d.sourceKey}`);
+      why.push(source.toUpperCase() === (q.key ?? '').toUpperCase() ? 'recorded on this issue' : `from linked issue ${source}`);
     }
     if (lexical === 0 && boost === 0) continue;
 

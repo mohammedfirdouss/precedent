@@ -31,8 +31,8 @@ The connector is `graph:connector` `precedent-decisions-connector`, with code in
 |---|---|
 | `id` | `precedent-dec-<id>` |
 | `displayName` | `DEC-<id>: <title>` |
-| `updateSequenceNumber` | `updatedAt` in epoch ms, so later edits always win |
-| `url` | The source URL, else `<site>/browse/<sourceKey>`, else the Decision Log page |
+| `updateSequenceNumber` | `updatedAt` in epoch ms plus a mapping version, so later edits win and a changed mapping is sent again |
+| `url` | The source URL, else `<site>/browse/<sourceKey>`, else the Decision Log page. Sample decisions always use the Decision Log page |
 | `permissions` | `EVERYONE` (the decision log is site-wide) |
 | `associations` | `issueIdOrKeys: [sourceKey]`, which links the document to its work item |
 | `atlassian:document.content.text` | Title, status, statement, rationale, tags, owner, source |
@@ -41,7 +41,7 @@ The connector is `graph:connector` `precedent-decisions-connector`, with code in
 When data is sent:
 
 - **Connect.** When an admin connects (`onConnectionChange` `CREATED`), the connection id is stored as a KVS secret and every decision is sent, in batches of 100, which is the SDK's `setObjects` limit.
-- **Hourly.** The scheduled trigger runs migrations, then sends every decision changed since the last full sweep. The watermark (`twg:lastSync`) only moves forward when every batch was accepted, so failed batches are retried on the next hour.
+- **Hourly.** The scheduled trigger runs migrations, then sends every decision changed since the last full sweep. The watermark (`twg:lastSync:v<mapping version>`) only moves forward when every batch was accepted, so failed batches are retried on the next hour.
 - **On record.** When a decision is recorded or changed, the service layer calls `syncDecision`, which upserts it straight away.
 - **Disconnect.** `DELETED` forgets the connection id and the watermark.
 
@@ -58,15 +58,6 @@ When data is sent:
 - **Rovo Search.** Decisions appear as documents from the "Precedent decisions" connector. Their title and text are searchable.
 - **Rovo Chat and agents.** Any agent, not only Precedent's, can cite a decision when asked "what did we decide about X?".
 - **Work item association.** Rovo can surface the decision when looking at the work item it came from.
-
-## Screenshots to capture
-
-- [ ] admin.atlassian.com Connections tab with "Precedent decisions" connected
-- [ ] Precedent Settings tab showing the TWG connection and last sync time
-- [ ] Rovo Search results showing a `DEC-<n>` document
-- [ ] Rovo Chat answering "what did we decide about billing database?" with a cited Precedent decision
-- [ ] Issue panel "Related work" and "Goals" filled from TWG
-- [ ] Issue panel "Loop in" with a TWG team reason
 
 ## Known limits
 

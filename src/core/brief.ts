@@ -82,7 +82,7 @@ export function buildBrief(input: BriefInput): PrecedentBrief {
   const conflicts = input.ranked.filter((r) => r.conflict);
   const matches = input.ranked.filter((r) => !r.conflict && r.score >= MIN_SHOWN).slice(0, maxMatches);
   const verdict = verdictOf(input.ranked);
-  const shown = [...conflicts, ...matches.filter((r) => r.score >= MIN_SHOWN)];
+  const shown = [...conflicts, ...matches];
   const people = mergePeople(ownersAsPeople(shown, names), input.people).slice(0, 8);
   const relatedWork = input.relatedWork ?? [];
   const goals = input.goals ?? [];

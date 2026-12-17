@@ -112,6 +112,19 @@ describe('services', () => {
     await expect(svc.acceptSuggestion(s.id, {}, 'me')).rejects.toThrow(/already accepted/);
   });
 
+  it('accepts a sample suggestion without a link to its made-up work item', async () => {
+    await svc.seedDemo();
+    const s = (await svc.listSuggestions('NEW', 'me'))[0];
+    expect(await svc.acceptSuggestion(s.id, { sourceKey: s.issueKey, sourceUrl: 'https://site/browse/X-1' }, 'me')).toMatchObject({ sourceKey: null, sourceUrl: null });
+  });
+
+  it('reports a conflict even when many decisions score higher', async () => {
+    await svc.recordDecision({ title: 'SSO protocol', statement: 'Logins use OIDC.' }, 'me');
+    for (let i = 0; i < 15; i++) await svc.recordDecision({ title: 'Enterprise tenant for Acme', statement: 'Enterprise tenant needs.', sourceKey: 'NWP-300' }, 'me');
+    const b = await svc.checkPrecedent('NWP-300', 'PANEL', 'me');
+    expect(b.conflicts.map((c) => c.decision.title)).toEqual(['SSO protocol']);
+  });
+
   it('fills gaps in Teamwork Graph related work from the issue itself, once each and only if visible', async () => {
     db.hidden.add('SEC-9');
     const b = await svc.checkPrecedent('NWP-300', 'PANEL', 'me');

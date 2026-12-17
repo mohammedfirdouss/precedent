@@ -30,7 +30,7 @@ Teams re-argue settled decisions and rebuild approaches they already rejected. T
 
 6. **Report.**
    - First line: `Verdict: CONFLICT`, `CHECK` or `CLEAR` for the subject.
-   - Conflicts, then related decisions. Cite each as DEC-<id> with its title, status, owner, date and source link.
+   - Conflicts, then related decisions. Cite each as DEC-<id> with its title, status, owner and date. Link it only when the result has a `link`; never build one.
    - Who to loop in, and why.
    - One next step: talk to the owner (CONFLICT), read the related decisions (CHECK), or go ahead and record the decision once made (CLEAR).
 

@@ -2,7 +2,6 @@
 import type { DecisionInput } from './types';
 
 export { DEMO_PEOPLE } from './demo-people';
-import { DEMO_PEOPLE } from './demo-people';
 
 export interface DemoDecision extends DecisionInput {
   /** Days before seeding that the decision was made. */
