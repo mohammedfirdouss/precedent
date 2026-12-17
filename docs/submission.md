@@ -78,16 +78,16 @@ Precedent also reads Jira comments for phrases like "we decided" and suggests th
 
 # Demo video script (target 3:30, hard limit 5:00)
 
-Record on one-atlas-ufrx with demo data loaded. Speak plainly and show, don't describe.
+Record on one-atlas-ufrx with demo data loaded. Use new tickets, because the automation comments once per ticket.
 
-| Time | On screen | Say |
+| Part | On screen | Say |
 |---|---|---|
-| 0:00 | Jira board | "Teams keep re-arguing decisions they already made. The reasons are buried in old comments. Precedent puts them back in front of you, inside Jira." |
-| 0:20 | Apps → Decision Log, click Load demo data | "This is the decision log for a payments team. Each decision has what was decided, why, who owns it, and where it came from." Open one decision. |
-| 0:50 | Create "Add SAML SSO for enterprise customers", open Precedent panel | "A new ticket asks for SAML. Precedent flags a conflict: the team rejected SAML before Q3 and chose OIDC. It tells me who made that call." Scroll to related decisions and people. |
-| 1:40 | Click Ask Precedent → Rovo Chat | "The same check in Rovo Chat. The answer cites each decision by number." |
-| 2:10 | Move ticket to In Progress, show the automation comment | "When work starts, an automation rule asks the Precedent agent to check the ticket and posts the result as a comment." |
-| 2:40 | Add a comment "We decided to drop the legacy CSV export because nobody uses it", then show the Inbox | "Precedent reads comments for decisions and suggests them. A person confirms before it goes in the log." |
-| 3:05 | Claude Code terminal calling check-precedent over MCP | "Developers can run the same check from their AI coding tool, through Precedent's MCP server." |
-| 3:30 | Rovo Search for "OIDC" showing a DEC result | "Decisions are copied into the Teamwork Graph, so Atlassian search finds them too." |
-| 3:50 | Insights tab | "And the team can see how many conflicts were caught. Precedent: check what you decided before you build." |
+| 1. Problem | NWP board | "Hi, I'm Mohammed. Teams make decisions all the time, then forget them. The reason ends up in an old comment, and months later someone builds the thing the team already said no to. I built Precedent to stop that." |
+| 2. Memory | Apps → Decision Log, search `SAML`, open DEC-6 | "This is Precedent, inside Jira. It keeps the team's decisions. This team said no to SAML login for now. Here is what they decided, why, and who owns it." |
+| 3. Warning | Create "Add SAML login for enterprise customers". On the ticket: Apps button → Precedent. Scroll slowly | "Now someone new joins and asks for SAML login. They don't know the history. Precedent warns them: the team said no to this for now, and chose OIDC. It shows the reason and tells them to talk to Sofia." |
+| 4. Automatic | Move the ticket to In Progress, wait for the comment, open it | "Nobody has to remember to check. When work starts, Jira automation asks the Precedent agent, and the answer is posted as a comment." |
+| 5. Collecting | Comment "We decided to drop the legacy CSV export because nobody uses it." Then Decision Log → Inbox → Review and accept | "Writing decisions down is the part people skip. So Precedent reads new comments and spots the ones that sound like decisions. A person checks each one before it is saved." |
+| 6. Rovo | On the ticket, click Ask Precedent | "You can also ask in Rovo, Atlassian's assistant. It answers from the same decisions and names each one." |
+| 7. AI tools | Claude Code: "check NWP-2 before I build it" | "AI coding tools build whatever the ticket says. Through Forge MCP, mine checks with Precedent first, and finds that GraphQL was already rejected." |
+| 8. How | README "How it works" picture or the Decision Log | "It's built on Forge. The check uses word matching and fixed rules, not a model's guess, so it can always say why. Decisions are also copied into the Teamwork Graph, so Atlassian search can find them." |
+| 9. Close | Insights tab | "Precedent: check what your team decided, before you build. Thanks for watching." |

@@ -70,10 +70,11 @@ export const DecisionsTab = ({ tags, siteUrl, version, onChanged }: {
     <Stack space="space.200">
       <Inline space="space.150" alignBlock="end" shouldWrap>
         <Box xcss={searchBox}>
+          {/* Uncontrolled: a value sent back over the Forge bridge overwrites letters typed in the meantime. */}
           <Textfield
             name="search"
             placeholder="Search decisions, reasons and tags"
-            value={q}
+            defaultValue={q}
             onChange={(e) => setQ(String(e.target.value ?? ''))}
           />
         </Box>

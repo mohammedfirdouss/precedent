@@ -108,7 +108,7 @@ const BriefView = ({ brief, siteUrl }: { brief: PrecedentBrief; siteUrl?: string
       )}
       {(brief.relatedWork.length > 0 || brief.goals.length > 0) && (
         <Stack space="space.100">
-          <SectionHeading hint="From the Teamwork Graph.">Related work and goals</SectionHeading>
+          <SectionHeading hint="From the Teamwork Graph and this work item's links.">Related work and goals</SectionHeading>
           <RelatedWorkList work={brief.relatedWork} goals={brief.goals} siteUrl={siteUrl} />
         </Stack>
       )}
