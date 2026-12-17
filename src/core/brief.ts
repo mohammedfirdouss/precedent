@@ -56,7 +56,8 @@ export function mergePeople(...lists: (Person[] | undefined)[]): Person[] {
       const prev = byId.get(p.accountId);
       if (!prev) { byId.set(p.accountId, { ...p }); continue; }
       if (!prev.displayName && p.displayName) prev.displayName = p.displayName;
-      if (p.why && !prev.why.includes(p.why)) prev.why = `${prev.why}; ${p.why}`;
+      // Compared whole, so "owns DEC-1" is not taken for part of "owns DEC-10".
+      prev.why = [...new Set([prev.why, p.why].filter(Boolean).flatMap((w) => w.split('; ')))].join('; ');
     }
   }
   return [...byId.values()];
