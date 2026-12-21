@@ -76,9 +76,9 @@ Precedent also reads Jira comments for phrases like "we decided" and suggests th
 
 ---
 
-# Demo video script (target 3:30, hard limit 5:00)
+# Demo video script (final cut 2:06, limit 5:00)
 
-Record on one-atlas-ufrx with demo data loaded. Use new tickets, because the automation comments once per ticket.
+Recorded on one-atlas-ufrx with demo data loaded. Use new tickets for any retake, because the automation comments once per ticket.
 
 | Part | On screen | Say |
 |---|---|---|
@@ -89,5 +89,5 @@ Record on one-atlas-ufrx with demo data loaded. Use new tickets, because the aut
 | 5. Collecting | Comment "We decided to drop the legacy CSV export because nobody uses it." Then Decision Log → Inbox → Review and accept | "Writing decisions down is the part people skip. So Precedent reads new comments and spots the ones that sound like decisions. A person checks each one before it is saved." |
 | 6. Rovo | On the ticket, click Ask Precedent | "You can also ask in Rovo, Atlassian's assistant. It answers from the same decisions and names each one." |
 | 7. AI tools | Claude Code: "check NWP-2 before I build it" | "AI coding tools build whatever the ticket says. Through Forge MCP, mine checks with Precedent first, and finds that GraphQL was already rejected." |
-| 8. How | README "How it works" picture or the Decision Log | "It's built on Forge. The check uses word matching and fixed rules, not a model's guess, so it can always say why. Decisions are also copied into the Teamwork Graph, so Atlassian search can find them." |
+| 8. How | Decision Log → Settings, showing the Teamwork Graph connection | "It's built on Forge. The check uses word matching and fixed rules, not a model's guess, so it can always say why. Decisions are also copied into the Teamwork Graph, so Atlassian search can find them." |
 | 9. Close | Insights tab | "Precedent: check what your team decided, before you build. Thanks for watching." |
