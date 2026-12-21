@@ -1,11 +1,11 @@
 # Devpost submission draft
 
-Paste each section into the matching Devpost field. Fill in the two links once they exist.
+Paste each section into the matching Devpost field.
 
 - **Category:** Apps for Software Teams
 - **Bonus categories:** Rovo agents · Forge MCP server · Teamwork Graph
-- **Installation link:** _copy from developer console → precedent → Distribution → Installation link (Sharing with anyone is on)_
-- **Demo video:** _TODO: YouTube link, public, under 5 minutes_
+- **Installation link:** https://developer.atlassian.com/console/install/5eb1a33b-ecb9-464b-b86f-42cb971a834a?signature=AYABeEWPGqtDjS3CqGZDUmmqaJsAAAADAAdhd3Mta21zAEthcm46YXdzOmttczp1cy13ZXN0LTI6NzA5NTg3ODM1MjQzOmtleS83MDVlZDY3MC1mNTdjLTQxYjUtOWY5Yi1lM2YyZGNjMTQ2ZTcAuAECAQB4CxqLTo9l4lqXuFjNim1xJM%2Bp%2F3TVP9xHS2BrU5DRRucB8kXsAYx5VLAEzKS1Zp4zIQAAAH4wfAYJKoZIhvcNAQcGoG8wbQIBADBoBgkqhkiG9w0BBwEwHgYJYIZIAWUDBAEuMBEEDLNU5IQ0z1ViNtkpRgIBEIA7sMmJyrL1nUSarmqXJdyuP8tka%2Fdyq5W1lE7dF1aBlsGKQg%2FtF2KF%2B%2BV8OBkC%2F3qyAtL9M9pGj0W5%2Bj4AB2F3cy1rbXMAS2Fybjphd3M6a21zOmV1LXdlc3QtMTo3MDk1ODc4MzUyNDM6a2V5LzQ2MzBjZTZiLTAwYzMtNGRlMi04NzdiLTYyN2UyMDYwZTVjYwC4AQICAHi9bVMAkme4qVQX1fQHo6ePw3H40A7cGfz7yrmSfBWMXgE4J2EYGksMdVzlOURItXNDAAAAfjB8BgkqhkiG9w0BBwagbzBtAgEAMGgGCSqGSIb3DQEHATAeBglghkgBZQMEAS4wEQQMlkMKrIj9nl3%2FWPNZAgEQgDtD2po5mIcIOGBr6db4nlUsAywmgUKG1r84OmU573A0YS8mYO0LoYEXeIO6SYR9jUf4bCnjcZ41KiaRdgAHYXdzLWttcwBLYXJuOmF3czprbXM6dXMtZWFzdC0xOjcwOTU4NzgzNTI0MzprZXkvNmMxMjBiYTAtNGNkNS00OTg1LWI4MmUtNDBhMDQ5NTJjYzU3ALgBAgIAeDYASx0XCjkny4iLV6vz%2BKtEGSGT6kdt0QRpkn6D%2FlVEATg2hLW2CK4%2BDH%2FUUxv2oAkAAAB%2BMHwGCSqGSIb3DQEHBqBvMG0CAQAwaAYJKoZIhvcNAQcBMB4GCWCGSAFlAwQBLjARBAwLQB4i2E8nUjlDbNgCARCAO6ntoAL19CGVvAMY56n05HIu%2B8%2B%2Fa3B%2BIqvP228Df3rpmODASQ%2Fzkau8vscJuMpOnc6dd2u1T25Cl3W5AgAAAAAMAAAQAAAAAAAAAAAAAAAAANjunPi6tqF2nfbWknsq5vj%2F%2F%2F%2F%2FAAAAAQAAAAAAAAAAAAAAAQAAADJ1xmKIkmVCzui%2BxQ9TqMn7KrgDTWnhaV0lFuRCUYjZn0ZUcexdjtmHvMUQkC3au5BTWKld0zQfBTLnBWkPBqFtE%2FQ%3D&product=jira
+- **Demo video:** https://youtu.be/0XRcFLCb6YU (2:06, public)
 - **Repository:** https://github.com/mohammedfirdouss/precedent (public)
 
 ## Tagline
